@@ -1916,7 +1916,9 @@ function showPhoto(i) {
   const srcEl = $("lbSrc");
   if (srcEl) {
     srcEl.hidden = false;
-    srcEl.innerHTML = `출처: 네이버 검색 결과 · <a href="${escapeHtml(link || naverImageUrl(SELECTED || {}))}" target="_blank" rel="noopener">${link ? "원문 글 보기" : "네이버에서 보기"} ↗</a>`;
+    const isImg = /^https?:\/\/[^?#]+\.(jpe?g|png|webp|gif)([?#]|$)/i.test(link || "");
+    const label = link ? (isImg ? "원본 사진 보기" : "원문 글 보기") : "네이버에서 보기";
+    srcEl.innerHTML = `출처: 네이버 검색 결과 · <a href="${escapeHtml(link || naverImageUrl(SELECTED || {}))}" target="_blank" rel="noopener">${label} ↗</a>`;
   }
 }
 function closeLightbox() { $("lb").classList.remove("open"); $("lbImg").removeAttribute("src"); }
