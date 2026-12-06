@@ -70,8 +70,30 @@ def norm(s):
     return re.sub(r"[^0-9A-Za-z가-힣]", "", strip_tags(s))
 
 
+REGION_WORDS = {"강남", "홍대", "성수", "신촌", "서울", "원주", "부산", "대전", "대구", "인천", "수원"}
+
+
 def core_of(name):
-    return (name or "").replace("(샘플)", "").strip().split()[0]
+    """매장의 핵심 이름. 맨 앞이 지역명(예: '강남 뚝배기…')이면 건너뛰고, 지점명(…점)은 뺀다."""
+    toks = (name or "").replace("(샘플)", "").strip().split()
+    body = [t for t in toks if not re.fullmatch(r"[가-힣]{2,5}점", t)] or toks
+    while len(body) > 1 and body[0] in REGION_WORDS:
+        body = body[1:]
+    return body[0] if body else ""
+
+
+# 이름이 너무 짧거나 메뉴·업종 이름뿐이면(보다, 고로, 블랑, 황태해장국 …) 다른 지역·일반 글이 섞이기 쉬움
+GENERIC_SUFFIX = r"(해장국|칼국수|막국수|국밥|수제비|보쌈|족발|감자탕|순대국|갈비탕|쌀국수|냉면|찜닭|닭갈비|삼겹살|횟집|식당|분식|카페|빵집|베이커리|한우|곱창)"
+
+
+LOCAL_RE = "(?:원주|단계동|무실동|관설동|개운동|태장동|명륜동|우산동|봉산동|일산동|행구동|반곡동|중앙동|문막|혁신도시|치악|흥업|지정면)"
+# 다른 지역 이름(전부는 아님 — 필요하면 추가). 제목에 이게 있고 '원주'가 없으면 다른 지역 글로 봄
+OTHER_REGION_RE = re.compile("서울|부산|대구|인천|광주|대전|울산|세종|수원|성남|제주|강릉|속초|춘천|양양|동해|삼척|홍천|횡성|평창|충주|제천|영월|정선|홍대|성수|강남|해운대")
+
+
+def is_ambiguous(name):
+    core = core_of(name)
+    return len(core) <= 3 or bool(re.fullmatch(r"[가-힣]{0,2}" + GENERIC_SUFFIX, core))
 
 
 def branch_of(name):
@@ -122,6 +144,15 @@ def is_relevant(name, it):
     key = core if len(core) <= 5 else core[:5]
     if key not in ntxt or "원주" not in ntxt:
         return False
+    if is_ambiguous(name):
+        # 흔한 이름은 '제목' 기준으로만 인정: 제목에 매장명이 있고, 원주(또는 원주 동네)가 매장명 바로 근처에 있어야 함
+        title = re.sub(r"\s+", "", strip_tags(it.get("title", "")))
+        if core not in title:
+            return False
+        if not re.search(LOCAL_RE + r".{0,12}" + re.escape(core) + "|" + re.escape(core) + r".{0,12}" + LOCAL_RE, title):
+            return False
+        if OTHER_REGION_RE.search(title) and "원주" not in title:
+            return False                       # 제목에 다른 지역이 있으면 제외
     if NOISE_RE.search(txt):
         return False
     found = set(BRANCH_RE.findall(strip_tags(it.get("title", ""))))
@@ -256,6 +287,8 @@ def main():
                     continue
                 seen.add(it.get("link"))
                 uniq.append(it)
+            if is_ambiguous(name):
+                total = sum(1 for it in uniq if is_relevant(name, it))   # 확인된 관련 글 수(하한)
             m = blog_metrics(name, uniq, len(uniq))
             recent_blogs = m.pop("recent_blogs", [])
 

@@ -22,7 +22,7 @@ Supabase places 에 저장합니다.
   (is_active = true 로 공개된 매장만 계산한다)
 선택: ANCHOR_KEYWORD (기본 '원주 맛집')
 """
-import os, sys, json, time, math, urllib.request
+import os, sys, json, time, math, re, urllib.request
 from datetime import datetime, timedelta, timezone
 
 NAVER_ID = os.environ.get("NAVER_CLIENT_ID")
@@ -78,11 +78,27 @@ def trend(groups):
     return out
 
 
+REGION_WORDS = {"강남", "홍대", "성수", "신촌", "서울", "원주", "부산", "대전", "대구", "인천", "수원"}
+
+
+def core_of(name):
+    """매장의 핵심 이름. 맨 앞이 지역명(예: '강남 뚝배기…')이면 건너뛰고, 지점명(…점)은 뺀다."""
+    toks = (name or "").replace("(샘플)", "").strip().split()
+    body = [t for t in toks if not re.fullmatch(r"[가-힣]{2,5}점", t)] or toks
+    while len(body) > 1 and body[0] in REGION_WORDS:
+        body = body[1:]
+    return body[0] if body else ""
+
+
 def keywords_for(p):
-    """지역명을 반드시 붙인다(전국 체인 검색량 방지). 긴 지점명은 0건이 되기 쉬워 짧은 이름도 함께 넣는다."""
+    """places.search_keywords(쉼표 구분)가 있으면 그것을 그대로 쓴다(흔한 이름 보정용).
+    없으면 지역명을 반드시 붙여서(전국 체인 검색량 방지) 만든다."""
+    custom = [k.strip() for k in (p.get("search_keywords") or "").split(",") if k.strip()]
+    if custom:
+        return list(dict.fromkeys(custom))[:5]
     name = (p["name"].replace("(샘플)", "").strip())
     area = (p.get("area") or "원주").strip()
-    core = name.split()[0]
+    core = core_of(name)
     kws = [f"{area} {name}"]
     if core and core != name:
         kws.append(f"{area} {core}")

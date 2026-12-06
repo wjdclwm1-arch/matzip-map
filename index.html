@@ -376,6 +376,8 @@
   .fact .k { flex: 0 0 auto; min-width: 46px; font-size: 12px; font-weight: 700; color: var(--sub); padding-top: 2px; }
   .fact .v { font-size: 13px; line-height: 1.5; font-weight: 500; word-break: keep-all; }
   .fact .v a { color: var(--accent); text-decoration: none; font-weight: 700; }
+  .fact .v .v-sub { color: var(--sub); }
+  .fact-report { border: 0; background: none; padding: 0; margin: 0 0 0 3px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
   .feat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .feat { font-size: 12px; font-weight: 650; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 5px 10px; }
@@ -1656,7 +1658,13 @@ function openSheet(p, opts) {
         ? `<div class="hl"><span class="hl-v">${escapeHtml(r.v)}</span>${liveHtml}</div>`
         : `<div class="hl"><span class="hl-k">${escapeHtml(r.k || "")}</span><span class="hl-v">${escapeHtml(r.v)}</span></div>`).join("")}</div>`
     : `<div class="hours-lines"><div class="hl"><span class="hl-v">매장 문의</span>${liveHtml}</div></div>`;
-  const facts = [["🕒", "영업시간", hoursCell, true], ["📅", "휴무일", p.closed || "매장 문의"], ["🚗", "주차", p.parking || "매장 문의"]];
+  /* 영업시간·휴무·주차가 모두 확인되지 않은 매장은 '매장 문의' 3줄 대신 한 줄 안내 + 제보 버튼으로 */
+  const facts = [];
+  if (!hl && !p.closed && !p.parking) {
+    facts.push(["🕒", "매장 정보", `<span class="v-sub">영업시간·휴무·주차 정보를 확인 중이에요</span><button type="button" class="fact-report" data-report-edit="1">제보하기</button>`, true]);
+  } else {
+    facts.push(["🕒", "영업시간", hoursCell, true], ["📅", "휴무일", p.closed || "매장 문의"], ["🚗", "주차", p.parking || "매장 문의"]);
+  }
   if (p.phone) facts.push(["📞", "전화", `<a href="tel:${escapeHtml(p.phone.replace(/[^0-9+]/g, ""))}">${escapeHtml(p.phone)}</a>`]);
   if (p.nearestBus) facts.push(["🚌", "가까운 정류장", p.nearestBus]);
   if (p.priceRange) facts.push(["💸", "1인 평균", `${priceLabel(p.priceRange)} · ${won(p.priceRange)}`]);
@@ -1673,7 +1681,7 @@ function openSheet(p, opts) {
   MENU_COUNT = menus.length;
   $("menuList").innerHTML = menus.length
     ? menus.map((m, i) => `<li${i >= 3 ? ' class="extra"' : ""}><span class="mname">${escapeHtml(m.name)}</span><span class="dots" aria-hidden="true"></span><span class="price">${escapeHtml(m.price || "")}</span></li>`).join("")
-    : `<li><span class="mname" style="color:var(--sub)">메뉴 정보를 준비 중이에요</span></li>`;
+    : `<li><span class="mname" style="color:var(--sub)">메뉴 정보를 확인 중이에요</span></li>`;
   $("menuNote").textContent = menus.length ? `전체 ${menus.length}개` : "";
   setMenuExpanded(false);
 
@@ -2338,6 +2346,12 @@ function init() {
   document.querySelectorAll("[data-flag]").forEach((b) => b.addEventListener("click", () => { F[b.dataset.flag] = !F[b.dataset.flag]; applyFilter({ silent: true }); }));
   document.querySelectorAll("[data-budget]").forEach((b) => b.addEventListener("click", () => { F.budget = b.dataset.budget; applyFilter({ silent: true }); }));
 
+  $("facts").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-report-edit]");
+    if (!b) return;
+    e.stopPropagation();
+    if (SELECTED) openReport("edit", SELECTED);
+  });
   $("menuMore").addEventListener("click", () => setMenuExpanded(!$("menuList").classList.contains("expanded")));
   $("photoMore").addEventListener("click", () => setPhotoExpanded(!$("grid").classList.contains("expanded")));
   $("saveBtn").addEventListener("click", () => { if (SELECTED) toggleSaved(SELECTED); });
