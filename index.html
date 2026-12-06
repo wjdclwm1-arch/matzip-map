@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>요즘 맛집 지도</title>
+<style>
+  :root {
+    --ink: #1f2430;
+    --sub: #6b7280;
+    --line: #e5e7eb;
+    --bg: #ffffff;
+    --accent: #d6246e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #f3f4f6; --sub: #9ca3af; --line: #2d3340; --bg: #181c25; --accent: #ff5c9a; }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; color: var(--ink); background: var(--bg); overflow: hidden; }
+  #map { position: absolute; inset: 0; }
+
+  .topbar { position: absolute; z-index: 5; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--bg); border-radius: 999px; padding: 10px 16px; box-shadow: 0 2px 12px rgba(0,0,0,.18); }
+  .topbar b { font-size: 15px; }
+  .topbar span { font-size: 12px; color: var(--sub); }
+
+  .notice { position: absolute; z-index: 6; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; background: var(--bg); text-align: center; line-height: 1.7; }
+  .notice.show { display: flex; }
+  .notice div { max-width: 340px; }
+  .notice h2 { font-size: 18px; margin-bottom: 8px; }
+  .notice p { color: var(--sub); font-size: 14px; }
+  .notice code { background: var(--line); padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+
+  /* 마커 */
+  .pin { transform: translateY(-4px); display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+  .pin .tag { background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .pin .tail { width: 0; height: 0; border: 6px solid transparent; border-top-color: var(--accent); margin-top: -1px; }
+  .pin.active .tag { background: var(--ink); color: var(--bg); }
+  .pin.active .tail { border-top-color: var(--ink); }
+
+  /* 하단 패널 */
+  .sheet { position: absolute; z-index: 10; left: 0; right: 0; bottom: 0; height: 62%; max-width: 640px; margin: 0 auto; background: var(--bg); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 24px rgba(0,0,0,.22); transform: translateY(105%); transition: transform .28s ease; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .sheet.open { transform: translateY(0); }
+  @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
+  .sheet header { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); position: relative; }
+  .sheet h1 { font-size: 19px; padding-right: 36px; }
+  .sheet .meta { margin-top: 4px; font-size: 13px; color: var(--sub); }
+  .sheet .meta strong { color: var(--accent); }
+  .close { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 18px; cursor: pointer; }
+  .close:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .grid { flex: 1; overflow-y: auto; padding: 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; align-content: start; }
+  .grid .ph { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 28px; border-radius: 4px; overflow: hidden; }
+  .grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .actions { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .btn { flex: 1; text-align: center; text-decoration: none; font-size: 14px; font-weight: 600; padding: 11px 0; border-radius: 10px; border: 1px solid var(--line); color: var(--ink); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+<div class="topbar"><b>요즘 맛집 지도</b><span id="count">샘플 10곳</span></div>
+
+<div id="notice" class="notice">
+  <div>
+    <h2 id="nTitle">카카오 JavaScript 키가 필요해요</h2>
+    <p id="nBody">파일의 <code>KAKAO_KEY</code> 값을 발급받은 키로 바꿔주세요.</p>
+  </div>
+</div>
+
+<section class="sheet" id="sheet" aria-live="polite">
+  <header>
+    <h1 id="sName"></h1>
+    <div class="meta" id="sMeta"></div>
+    <div class="meta" id="sAddr"></div>
+    <div class="meta">데이터 출처: 네이버 블로그 검색 · 매일 갱신</div>
+    <button class="close" id="closeBtn" aria-label="닫기">✕</button>
+  </header>
+  <div class="grid" id="grid"></div>
+  <div class="actions">
+    <a class="btn primary" id="igLink" target="_blank" rel="noopener">인스타에서 보기</a>
+    <a class="btn" id="routeLink" target="_blank" rel="noopener">길찾기</a>
+  </div>
+</section>
+
+<script>
+/* ===== 1. 여기만 바꾸세요 ===== */
+const KAKAO_KEY = "04c5bf03a39676dc16f3f3d1d2896387";
+
+/* Supabase: Project Settings → API 에서 복사. 비워두면 아래 샘플 데이터를 써요. */
+const SUPABASE_URL = "https://ohbifomyxzsfkogkgsmt.supabase.co";       // 예: https://abcdefgh.supabase.co
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9oYmlmb215eHpzZmtvZ2tnc210Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MzIzOTcsImV4cCI6MjExMjEwODM5N30.ThF8fx6Z4ht_IK59t0PPrH4Fj0xxDTn6VJkTc3VFcrg";  // anon public 키 (service_role 키는 절대 넣지 마세요)
+
+/* ===== 2. 샘플 데이터 (나중에 Supabase에서 불러오는 데이터로 교체) =====
+   photos: 인스타 게시물 이미지 주소 배열. 비어 있으면 임시 타일이 보여요. */
+const SAMPLE_PLACES = [
+  { id: 1,  name: "성수 라멘집 (샘플)",     lat: 37.5446, lng: 127.0559, posts: 1240, trend: 38, insta: "https://www.instagram.com/explore/tags/성수라멘/",   photos: [] },
+  { id: 2,  name: "서울숲 브런치 (샘플)",   lat: 37.5469, lng: 127.0415, posts: 980,  trend: 24, insta: "https://www.instagram.com/explore/tags/서울숲브런치/", photos: [] },
+  { id: 3,  name: "연무장길 파스타 (샘플)", lat: 37.5427, lng: 127.0553, posts: 860,  trend: 52, insta: "https://www.instagram.com/explore/tags/성수파스타/",   photos: [] },
+  { id: 4,  name: "성수 베이커리 (샘플)",   lat: 37.5437, lng: 127.0518, posts: 2100, trend: 15, insta: "https://www.instagram.com/explore/tags/성수빵집/",     photos: [] },
+  { id: 5,  name: "뚝섬 고깃집 (샘플)",     lat: 37.5478, lng: 127.0472, posts: 640,  trend: 9,  insta: "https://www.instagram.com/explore/tags/성수고기/",     photos: [] },
+  { id: 6,  name: "성수 디저트 카페 (샘플)",lat: 37.5452, lng: 127.0621, posts: 1730, trend: 41, insta: "https://www.instagram.com/explore/tags/성수디저트/",   photos: [] },
+  { id: 7,  name: "서울숲 타코 (샘플)",     lat: 37.5441, lng: 127.0449, posts: 520,  trend: 63, insta: "https://www.instagram.com/explore/tags/성수타코/",     photos: [] },
+  { id: 8,  name: "성수 초밥 (샘플)",       lat: 37.5415, lng: 127.0571, posts: 710,  trend: 12, insta: "https://www.instagram.com/explore/tags/성수초밥/",     photos: [] },
+  { id: 9,  name: "아차산로 감자탕 (샘플)", lat: 37.5493, lng: 127.0544, posts: 390,  trend: 6,  insta: "https://www.instagram.com/explore/tags/성수맛집/",     photos: [] },
+  { id: 10, name: "성수 와인바 (샘플)",     lat: 37.5459, lng: 127.0586, posts: 1050, trend: 29, insta: "https://www.instagram.com/explore/tags/성수와인바/",   photos: [] }
+];
+
+let PLACES = SAMPLE_PLACES;
+
+async function loadPlaces() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/places?select=*,place_photos(image_url,post_url)&order=recent_7d.desc`,
+      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
+    );
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const rows = await res.json();
+    const valid = rows.filter((r) => r.lat != null && r.lng != null);
+    if (valid.length) {
+      PLACES = valid.map((r) => ({
+        id: r.id, name: r.name, lat: r.lat, lng: r.lng,
+        posts: r.posts_total || 0, recent7: r.recent_7d || 0,
+        address: r.address,
+        insta: r.insta_url || `https://www.instagram.com/explore/tags/${encodeURIComponent(r.name.replace(/\s|\(샘플\)/g, ""))}/`,
+        photos: (r.place_photos || []).map((x) => x.image_url)
+      }));
+      $("count").textContent = `맛집 ${PLACES.length}곳`;
+    }
+  } catch (e) {
+    console.error("Supabase 불러오기 실패, 샘플 데이터 사용:", e);
+    $("count").textContent = "샘플 데이터 (DB 연결 실패)";
+  }
+}
+
+/* ===== 3. 지도 로직 ===== */
+const $ = (id) => document.getElementById(id);
+const TILE_COLORS = ["#fde2e4", "#e2ece9", "#dfe7fd", "#fff1d6", "#e8def8", "#d8f0ff"];
+const FOODS = ["🍜", "🥐", "🍝", "🥩", "🍣", "🍰", "🌮", "🍷"];
+
+function openSheet(p) {
+  $("sName").textContent = p.name;
+  $("sMeta").innerHTML = `최근 7일 블로그 <strong>${(p.recent7 ?? p.trend)}건</strong> · 누적 ${p.posts.toLocaleString()}건`;
+  $("sAddr").textContent = p.address || "";
+  $("igLink").href = p.insta;
+  $("routeLink").href = `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`;
+
+  const grid = $("grid");
+  grid.innerHTML = "";
+  grid.scrollTop = 0;
+  const count = Math.max(p.photos.length, 9);
+  for (let i = 0; i < count; i++) {
+    const cell = document.createElement("div");
+    cell.className = "ph";
+    if (p.photos[i]) {
+      const img = document.createElement("img");
+      img.src = p.photos[i];
+      img.loading = "lazy";
+      img.alt = `${p.name} 사진 ${i + 1}`;
+      cell.appendChild(img);
+    } else {
+      cell.style.background = TILE_COLORS[(p.id + i) % TILE_COLORS.length];
+      cell.textContent = FOODS[(p.id + i) % FOODS.length];
+      cell.setAttribute("aria-label", "임시 사진");
+    }
+    grid.appendChild(cell);
+  }
+  $("sheet").classList.add("open");
+}
+
+function init() {
+  const map = new kakao.maps.Map($("map"), {
+    center: new kakao.maps.LatLng(37.5448, 127.0525),
+    level: 5
+  });
+
+  let activeEl = null;
+  PLACES.forEach((p) => {
+    const el = document.createElement("div");
+    el.className = "pin";
+    el.innerHTML = `<div class="tag"></div><div class="tail"></div>`;
+    el.querySelector(".tag").textContent = p.name.replace(" (샘플)", "");
+    el.addEventListener("click", () => {
+      if (activeEl) activeEl.classList.remove("active");
+      el.classList.add("active");
+      activeEl = el;
+      map.panTo(new kakao.maps.LatLng(p.lat - 0.0016, p.lng)); // 패널에 가리지 않게 살짝 위로
+      openSheet(p);
+    });
+    new kakao.maps.CustomOverlay({
+      map,
+      position: new kakao.maps.LatLng(p.lat, p.lng),
+      content: el,
+      yAnchor: 1
+    });
+  });
+
+  const close = () => {
+    $("sheet").classList.remove("open");
+    if (activeEl) activeEl.classList.remove("active");
+    activeEl = null;
+  };
+  $("closeBtn").addEventListener("click", close);
+  kakao.maps.event.addListener(map, "click", close);
+}
+
+/* ===== 4. SDK 로드 ===== */
+if (!KAKAO_KEY || KAKAO_KEY.startsWith("여기에")) {
+  $("notice").classList.add("show");
+} else {
+  const s = document.createElement("script");
+  s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_KEY}&autoload=false`;
+  s.onload = () => kakao.maps.load(async () => { await loadPlaces(); init(); });
+  s.onerror = () => {
+    $("nTitle").textContent = "카카오 지도를 불러오지 못했어요";
+    $("nBody").innerHTML = "현재 주소: <code>" + location.origin + "</code><br>이 주소가 카카오 콘솔 Web 플랫폼에 등록돼 있는지, 카카오맵 사용 설정이 ON인지 확인해주세요. 파일을 더블클릭해서 연 경우(file://)에는 동작하지 않아요.";
+    $("notice").classList.add("show");
+  };
+  document.head.appendChild(s);
+}
+</script>
+</body>
+</html>
