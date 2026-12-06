@@ -92,6 +92,11 @@
   .mchip[aria-pressed="true"] .n { background: rgba(255,255,255,.22); color: #fff; }
   .mp-status { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--sub); line-height: 1.5; }
   .statusline { margin-top: 7px; background: var(--bg); border-radius: 999px; padding: 6px 14px; font-size: 11.5px; color: var(--sub); font-weight: 600; box-shadow: var(--shadow); pointer-events: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .share-banner { display: flex; align-items: center; gap: 8px; margin-top: 7px; background: var(--accent-soft); color: var(--accent); border-radius: 14px; padding: 8px 10px 8px 14px; box-shadow: var(--shadow); pointer-events: auto; }
+  .share-banner span { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .share-banner button { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 7px 11px; background: var(--accent); color: #fff; font: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+  .share-banner button.x { background: transparent; color: var(--accent); font-size: 14px; padding: 4px 6px; }
+  .lv-share { flex: 0 0 auto; border: 1px solid var(--line); background: var(--bg); color: var(--accent); border-radius: 999px; padding: 6px 10px; font: inherit; font-size: 11.5px; font-weight: 750; cursor: pointer; }
   .chips { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; pointer-events: auto; }
   .chips::-webkit-scrollbar { display: none; }
   .chip {
@@ -479,6 +484,7 @@
         <button class="mchip" id="mpRecent">🕘 최근 본 곳</button>
         <button class="mchip" id="mpDark">🌙 다크모드</button>
         <button class="mchip" id="mpFilter">⚙️ 상세 필터</button>
+        <button class="mchip" id="mpShare">♥ 내 맛도리 공유</button>
         <button class="mchip" id="mpExport">📤 내보내기·QR</button>
         <button class="mchip" id="mpNew">➕ 새 맛집 추천</button>
         <button class="mchip" id="mpSettings">🧹 숨긴 매장</button>
@@ -487,11 +493,17 @@
     <div class="mp-status" id="mpStatus">지금은 전체 매장을 보여드려요.</div>
   </div>
   <div class="statusline" id="statusLine" hidden></div>
+  <div class="share-banner" id="shareBanner" hidden>
+    <span id="shareText">친구가 공유한 맛도리 0곳</span>
+    <button id="shareSaveAll">모두 담기</button>
+    <button class="x" id="shareClose" aria-label="공유 배너 닫기">✕</button>
+  </div>
 </div>
 
 <div class="listview" id="listview">
   <div class="lv-bar">
     <h2 id="lvTitle">목록</h2>
+    <button class="lv-share" id="lvShare" hidden>♥ 내 맛도리 공유</button>
     <select id="sortSel" aria-label="정렬">
       <option value="score">점수순</option>
       <option value="distance">거리순</option>
@@ -772,6 +784,7 @@ let MY_LOC = null;
 let RADIUS = 0;
 let COMPARE = [];
 let FOLDER_FILTER = "전체";
+let SHARED_IDS = null;
 const F = { budget: "전체", freeParking: false, togo: false, solo: false, group: false, localOnly: false, adClean: false, hideVisited: false };
 
 const $ = (id) => document.getElementById(id);
@@ -980,6 +993,7 @@ const hasFeat = (p, re) => (p.features || []).some((f) => re.test(f));
 
 function passFilters(p) {
   if (HIDDEN.has(p.id)) return false;
+  if (SHARED_IDS && !SHARED_IDS.includes(p.id)) return false;
   if (CURRENT_CAT !== "전체" && catOf(p) !== CURRENT_CAT) return false;
   if (SAVED_ONLY) {
     if (!isSaved(p)) return false;
@@ -1039,8 +1053,11 @@ function updateFilterDot() {
   $("mpStatus").textContent = n ? "지금 조건: " + arr.join(" · ") : "지금은 전체 매장을 보여드려요.";
   const tb = document.querySelector(".topbar").getBoundingClientRect().bottom;
   const sl = $("statusLine");
-  const slh = sl.hidden ? 0 : sl.getBoundingClientRect().height + 7;
-  $("listview").style.top = Math.round(tb + slh + 4) + "px";
+  const sb = $("shareBanner");
+  let extra = sl.hidden ? 0 : sl.getBoundingClientRect().height + 7;
+  if (sb && !sb.hidden) extra += sb.getBoundingClientRect().height + 7;
+  $("listview").style.top = Math.round(tb + extra + 4) + "px";
+  $("lvShare").hidden = !SAVED_ONLY;
   document.querySelectorAll("[data-flag]").forEach((b) => b.setAttribute("aria-pressed", String(!!F[b.dataset.flag])));
   document.querySelectorAll("[data-budget]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.budget === F.budget)));
   $("mpOpen").setAttribute("aria-pressed", String(OPEN_ONLY));
@@ -1833,7 +1850,49 @@ function savedText() {
 function shareUrlForSaved() {
   const ids = PLACES.filter(isSaved).map((p) => p.id).join(",");
   const base = location.origin + location.pathname;
-  return ids ? `${base}?ids=${ids}` : base;
+  return ids ? `${base}?saved=${ids}` : base;
+}
+async function shareSaved() {
+  const list = PLACES.filter(isSaved);
+  if (!list.length) { toast("공유할 맛도리가 없어요 · ♡ 맛도리로 먼저 담아 보세요"); return; }
+  const url = shareUrlForSaved();
+  const payload = { title: "내 맛도리 · 요즘 맛집 지도", text: `내 맛도리 ${list.length}곳을 공유했어요`, url };
+  if (navigator.share) {
+    try { await navigator.share(payload); return; }
+    catch (err) { if (err && err.name === "AbortError") return; }
+  }
+  const ok = await copyTextTo(url);
+  toast(ok ? "공유 링크를 복사했어요 · 카톡에 붙여넣기 해 보세요" : "링크를 복사하지 못했어요");
+  setTimeout(openExport, 400);
+}
+function showShared(ids) {
+  SHARED_IDS = ids;
+  const list = PLACES.filter((p) => ids.includes(p.id));
+  if (!list.length) { toast("공유된 맛도리를 찾지 못했어요"); SHARED_IDS = null; return; }
+  $("shareText").textContent = `친구가 공유한 맛도리 ${list.length}곳`;
+  $("shareBanner").hidden = false;
+  CURRENT_CAT = "전체"; SAVED_ONLY = false; OPEN_ONLY = false; Q = ""; FOLDER_FILTER = "전체";
+  applyFilter({ silent: true });
+  if (map) {
+    if (list.length === 1) { map.setLevel(4); map.panTo(new kakao.maps.LatLng(list[0].lat, list[0].lng)); }
+    else {
+      const bounds = new kakao.maps.LatLngBounds();
+      list.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
+      map.setBounds(bounds);
+    }
+  }
+  updateFilterDot();
+}
+function saveAllShared() {
+  const ids = SHARED_IDS || [];
+  let n = 0;
+  ids.forEach((id) => {
+    if (!SAVED.has(id)) { SAVED.add(id); FOLDERS_MAP[id] = FOLDERS_MAP[id] || "기본"; n++; }
+  });
+  persistSaved(); persistFolders(); renderChipCounts();
+  if (SELECTED) updateSaveBtn(SELECTED);
+  applyFilter({ silent: true });
+  toast(n ? `${n}곳을 내 맛도리에 담았어요` : "이미 모두 내 맛도리에 있어요");
 }
 function openExport() {
   $("exportText").value = savedText();
@@ -2175,7 +2234,11 @@ function init() {
     updateFilterDot();
   });
   $("mpExport").addEventListener("click", () => { closeMenu(); openExport(); });
+  $("mpShare").addEventListener("click", () => { closeMenu(); shareSaved(); });
   $("mpSettings").addEventListener("click", () => { closeMenu(); renderHidden(); openModal("settingsModal"); });
+  $("lvShare").addEventListener("click", (e) => { e.stopPropagation(); shareSaved(); });
+  $("shareSaveAll").addEventListener("click", saveAllShared);
+  $("shareClose").addEventListener("click", () => { SHARED_IDS = null; $("shareBanner").hidden = true; applyFilter({ silent: true }); });
 
   /* 비교/내보내기/제보/길찾기 */
   $("cmpOpen").addEventListener("click", openCompare);
@@ -2262,14 +2325,11 @@ function init() {
   const deep = Number(params.get("place"));
   if (deep && PLACES.some((p) => p.id === deep)) {
     setTimeout(() => focusPlace(PLACES.find((p) => p.id === deep)), 350);
-  } else if (params.get("ids")) {
-    const ids = params.get("ids").split(",").map(Number).filter(Boolean);
-    const list = PLACES.filter((p) => ids.includes(p.id));
-    if (list.length) {
-      VIEW_LIST = true; $("listview").classList.add("show");
-      $("lvTitle").textContent = `공유된 맛집 ${list.length}곳`;
-      $("lvList").innerHTML = list.map((p) => `<div class="lv-row" data-id="${p.id}"><div class="lv-rank">·</div><div class="lv-main"><b>${escapeHtml(p.name)}</b><p>${escapeHtml(p.oneLiner || p.address || "")}</p></div><div class="lv-side"><span class="sd-score">${p.score}점</span></div></div>`).join("");
-      toast(`공유된 맛집 ${list.length}곳을 보고 있어요`);
+  } else {
+    const savedParam = params.get("saved") || params.get("ids");
+    if (savedParam) {
+      const ids = savedParam.split(",").map(Number).filter(Boolean);
+      setTimeout(() => showShared(ids), 300);
     }
   }
 
