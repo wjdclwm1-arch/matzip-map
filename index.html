@@ -97,13 +97,27 @@
     background: var(--card); color: var(--ink); font-size: 17px; line-height: 1; cursor: pointer;
   }
   .close:focus-visible, .btn:focus-visible, .lb button:focus-visible, .ph:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .badges { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
   .badge {
     display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650;
     padding: 4px 9px; border-radius: 999px; background: var(--card); color: var(--sub);
   }
   .badge.hot { background: var(--accent-soft); color: var(--accent); }
   .badge.cat { background: transparent; border: 1px solid var(--line); color: var(--sub); font-weight: 600; }
+  button.badge { border: 0; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+  a.badge { text-decoration: none; }
+  .badge .q { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: rgba(214, 36, 110, .14); font-size: 10px; font-weight: 800; line-height: 1; }
+  .badge .arrow { font-size: 11px; opacity: .65; }
+  .tip {
+    position: absolute; left: 0; top: calc(100% + 9px); z-index: 9; max-width: 282px;
+    background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.55; font-weight: 500;
+    padding: 10px 13px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.22); word-break: keep-all;
+  }
+  .tip::before {
+    content: ""; position: absolute; top: -4px; left: var(--tip-arrow, 16px); width: 10px; height: 10px;
+    background: var(--ink); transform: rotate(45deg); border-radius: 2px;
+  }
+  .tip[hidden] { display: none; }
   .addr { margin-top: 10px; font-size: 13px; color: var(--sub); display: flex; gap: 5px; align-items: flex-start; }
 
   .sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px 20px 22px; }
@@ -284,6 +298,7 @@ async function loadPlaces() {
       PLACES = valid.map((r) => ({
         id: r.id, name: r.name, lat: r.lat, lng: r.lng,
         posts: r.posts_total || 0, recent7: r.recent_7d || 0, search: r.search_index || 0,
+        area: (r.area || "").trim(),
         address: r.address,
         category: (r.category || "음식점").trim(),
         hours: (r.hours || "").trim(),
@@ -354,10 +369,15 @@ function openSheet(p) {
   SELECTED = p;
   $("sName").textContent = p.name;
 
+  const blogUrl = `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent((p.area ? p.area + " " : "") + p.name)}`;
   const badges = [`<span class="badge cat">${catOf(p)}</span>`];
-  if (p.score != null) badges.push(`<span class="badge hot">🔥 관심도 ${p.score}점</span>`);
-  badges.push(`<span class="badge">블로그 ${(p.recent7 ?? p.trend ?? 0)}건</span>`);
+  if (p.score != null) {
+    badges.push(`<button type="button" class="badge hot" id="scoreBadge" aria-expanded="false" aria-controls="scoreTip" title="눌러서 설명 보기">🔥 관심도 ${p.score}점 <span class="q" aria-hidden="true">?</span></button>`);
+    badges.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 7일 네이버 검색량을 1등 매장(100점) 기준으로 비교한 상대 점수예요. 매일 새벽 3시에 갱신돼요.</span>`);
+  }
+  badges.push(`<a class="badge" href="${blogUrl}" target="_blank" rel="noopener" aria-label="네이버 블로그에서 ${escapeHtml(p.name)} 후기 보기">블로그 ${(p.recent7 ?? p.trend ?? 0)}건 <span class="arrow" aria-hidden="true">↗</span></a>`);
   $("sBadges").innerHTML = badges.join("");
+  positionTip();
 
   $("sAddr").textContent = p.address || "주소 정보 없음";
   $("routeLink").href = `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`;
@@ -408,7 +428,35 @@ function openSheet(p) {
   $("sheet").classList.add("open");
 }
 
+/* 관심도 말풍선: 배지를 누르면 열고, 다시 누르거나 바깥을 누르면 닫는다 */
+function toggleScoreTip() {
+  const tip = $("scoreTip"), btn = $("scoreBadge");
+  if (!tip || !btn) return;
+  const open = tip.hidden;
+  tip.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  if (open) positionTip();
+}
+
+function positionTip() {
+  const tip = $("scoreTip");
+  const btn = $("scoreBadge");
+  const box = $("sBadges");
+  if (!tip || !btn || !box) return;
+  const maxLeft = Math.max(0, box.clientWidth - Math.min(282, box.clientWidth));
+  const left = Math.min(Math.max(0, btn.offsetLeft - 12), maxLeft);
+  tip.style.left = left + "px";
+  tip.style.setProperty("--tip-arrow", Math.max(10, btn.offsetLeft - left + 10) + "px");
+}
+
+function closeScoreTip() {
+  const tip = $("scoreTip"), btn = $("scoreBadge");
+  if (tip) tip.hidden = true;
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
 function closeSheet() {
+  closeScoreTip();
   $("sheet").classList.remove("open");
   if (SELECTED) {
     const o = overlays.find((x) => x.place === SELECTED);
@@ -500,6 +548,21 @@ function init() {
     btn.addEventListener("click", () => applyFilter(btn.dataset.cat));
   });
   applyFilter("전체", { silent: true });
+
+  /* 관심도 배지 → 말풍선 (배지는 시트를 열 때마다 다시 그려지므로 위임으로 처리) */
+  $("sBadges").addEventListener("click", (e) => {
+    if (e.target.closest("#scoreBadge")) {
+      e.stopPropagation();
+      toggleScoreTip();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#scoreBadge") && !e.target.closest("#scoreTip")) closeScoreTip();
+  });
+  window.addEventListener("resize", () => {
+    const tip = $("scoreTip");
+    if (tip && !tip.hidden) positionTip();
+  });
 
   $("closeBtn").addEventListener("click", closeSheet);
   kakao.maps.event.addListener(map, "click", closeSheet);
