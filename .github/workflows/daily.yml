@@ -1,0 +1,25 @@
+name: daily-update
+
+on:
+  schedule:
+    - cron: "0 18 * * *"   # 매일 한국시간 03:00 (UTC 18:00)
+  workflow_dispatch:        # 폰에서 수동 실행 버튼용
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+      NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+      KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 새 식당 좌표 채우기
+        run: python geocode_kakao.py
+      - name: 블로그 게시물 수 갱신
+        run: python collect_naver.py
+
