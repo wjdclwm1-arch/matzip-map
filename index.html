@@ -119,6 +119,13 @@
   }
   .tip[hidden] { display: none; }
   .addr { margin-top: 10px; font-size: 13px; color: var(--sub); display: flex; gap: 5px; align-items: flex-start; }
+  .summary { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink); opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 탭 */
+  .tabs { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .tab { min-height: 40px; border: 0; border-radius: 11px; background: var(--card); color: var(--sub); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .15s, color .15s; }
+  .tab[aria-selected="true"] { background: var(--accent); color: #fff; }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   .sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px 20px 22px; }
 
@@ -140,6 +147,11 @@
   .menu .mname { flex: 1 1 auto; word-break: keep-all; }
   .menu .dots { flex: 0 1 30px; border-bottom: 1px dotted var(--line); transform: translateY(-3px); min-width: 12px; }
   .menu .price { flex: 0 0 auto; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .menu li.extra { display: none; }
+  .menu.expanded li.extra { display: flex; }
+  .more { display: block; width: 100%; margin-top: 8px; padding: 11px 0; border: 1px solid var(--line); border-radius: 11px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+  .more[hidden] { display: none; }
+  .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* 사진 그리드 */
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
@@ -151,6 +163,7 @@
   .ph.static { cursor: default; }
   .ph:active img { transform: scale(1.03); }
   .ph img { transition: transform .2s; }
+  .grid-note { margin-top: 12px; font-size: 11.5px; color: var(--sub); text-align: center; }
 
   .foot { font-size: 11.5px; color: var(--sub); line-height: 1.65; border-top: 1px solid var(--line); padding-top: 12px; }
 
@@ -211,28 +224,37 @@
     <div class="title-row"><h1 id="sName"></h1></div>
     <div class="badges" id="sBadges"></div>
     <div class="addr"><span aria-hidden="true">📍</span><span id="sAddr"></span></div>
+    <div class="summary" id="sSummary"></div>
     <button class="close" id="closeBtn" aria-label="닫기">✕</button>
   </header>
 
+  <div class="tabs" role="tablist" aria-label="매장 상세 보기">
+    <button class="tab" role="tab" id="tabPhotos" data-tab="photos" aria-selected="true" aria-controls="panelPhotos">📷 사진</button>
+    <button class="tab" role="tab" id="tabInfo" data-tab="info" aria-selected="false" aria-controls="panelInfo" tabindex="-1">📋 정보·메뉴</button>
+  </div>
+
   <div class="sheet-body" id="sheetBody">
-    <section class="sec">
-      <div class="sec-title">매장 정보</div>
-      <div class="facts" id="facts"></div>
-    </section>
-
-    <section class="sec">
-      <div class="sec-title">🍽️ 대표 메뉴판 <small id="menuNote"></small></div>
-      <ul class="menu" id="menuList"></ul>
-    </section>
-
-    <section class="sec">
-      <div class="sec-title">📷 매장·음식 사진 <small>눌러서 크게 보기</small></div>
+    <div class="panel" id="panelPhotos" role="tabpanel" aria-labelledby="tabPhotos">
       <div class="grid" id="grid"></div>
-    </section>
+      <p class="grid-note" id="photoNote"></p>
+    </div>
 
-    <div class="foot">
-      영업시간·휴무·주차·메뉴는 2026-12-06 확인 기준이며 매장 사정에 따라 바뀔 수 있어요.<br>
-      검색 관심도: 최근 7일 네이버 검색량(상위=100점) · 출처: 네이버 · 매일 갱신
+    <div class="panel" id="panelInfo" role="tabpanel" aria-labelledby="tabInfo" hidden>
+      <section class="sec">
+        <div class="sec-title">매장 정보</div>
+        <div class="facts" id="facts"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-title">🍽️ 대표 메뉴판 <small id="menuNote"></small></div>
+        <ul class="menu" id="menuList"></ul>
+        <button class="more" id="menuMore" type="button" aria-expanded="false" hidden></button>
+      </section>
+
+      <div class="foot">
+        영업시간·휴무·주차·메뉴는 2026-12-06 확인 기준이며 매장 사정에 따라 바뀔 수 있어요.<br>
+        검색 관심도: 최근 7일 네이버 검색량(상위=100점) · 출처: 네이버 · 매일 갱신
+      </div>
     </div>
   </div>
 
@@ -365,6 +387,48 @@ function applyFilter(cat, { silent = false } = {}) {
 let map = null;
 const overlays = [];
 
+/* 시트: 헤더 한 줄 요약용 짧은 문구 */
+function shortHours(h) {
+  if (!h) return "영업시간 문의";
+  return h.split("(")[0].trim().replace(/\s*~\s*/g, "~").replace(/\s{2,}/g, " ");
+}
+function shortClosed(c) {
+  const s = (c || "").trim();
+  if (!s) return "휴무 문의";
+  if (/연중무휴|없음/.test(s)) return "연중무휴";
+  if (/^매주\s*/.test(s)) return s.replace(/^매주\s*/, "") + " 휴무";
+  return s;
+}
+function shortParking(v) {
+  const s = (v || "").trim();
+  if (!s) return "주차 문의";
+  if (/없음|불가|어려/.test(s)) return "주차 어려움";
+  if (/무료/.test(s)) return "주차 무료";
+  return "주차 가능";
+}
+
+/* 탭: 사진(기본) · 정보·메뉴 */
+function setTab(name) {
+  document.querySelectorAll(".tab").forEach((b) => {
+    const on = b.dataset.tab === name;
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  $("panelPhotos").hidden = name !== "photos";
+  $("panelInfo").hidden = name !== "info";
+  $("sheetBody").scrollTop = 0;
+}
+
+/* 메뉴: 3개 기본, 나머지는 더보기 */
+let MENU_COUNT = 0;
+function setMenuExpanded(open) {
+  const list = $("menuList"), btn = $("menuMore");
+  list.classList.toggle("expanded", open);
+  btn.setAttribute("aria-expanded", String(open));
+  btn.textContent = open ? "접기" : `메뉴 더보기 (전체 ${MENU_COUNT}개)`;
+  btn.hidden = !open && MENU_COUNT <= 3;
+}
+
 function openSheet(p) {
   SELECTED = p;
   $("sName").textContent = p.name;
@@ -380,6 +444,8 @@ function openSheet(p) {
   positionTip();
 
   $("sAddr").textContent = p.address || "주소 정보 없음";
+  $("sSummary").textContent = [shortHours(p.hours), shortClosed(p.closed), shortParking(p.parking)].join(" · ");
+  $("sSummary").title = `영업 ${p.hours || "문의"}\n휴무 ${p.closed || "문의"}\n주차 ${p.parking || "문의"}`;
   $("routeLink").href = `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`;
 
   const facts = [
@@ -392,14 +458,16 @@ function openSheet(p) {
   ).join("");
 
   const menus = (p.menus || []).filter((m) => m && m.name);
+  MENU_COUNT = menus.length;
   $("menuList").innerHTML = menus.length
-    ? menus.map((m) => `<li><span class="mname">${escapeHtml(m.name)}</span><span class="dots" aria-hidden="true"></span><span class="price">${escapeHtml(m.price || "")}</span></li>`).join("")
+    ? menus.map((m, i) => `<li${i >= 3 ? ' class="extra"' : ""}><span class="mname">${escapeHtml(m.name)}</span><span class="dots" aria-hidden="true"></span><span class="price">${escapeHtml(m.price || "")}</span></li>`).join("")
     : `<li><span class="mname" style="color:var(--sub)">메뉴 정보를 준비 중이에요</span></li>`;
-  $("menuNote").textContent = menus.length ? `${menus.length}개` : "";
+  $("menuNote").textContent = menus.length ? `전체 ${menus.length}개` : "";
+  setMenuExpanded(false);
 
   const grid = $("grid");
   grid.innerHTML = "";
-  const count = Math.max(9, p.photos.length);
+  const count = 9;
   for (let i = 0; i < count; i++) {
     const cell = document.createElement("button");
     cell.type = "button";
@@ -424,7 +492,10 @@ function openSheet(p) {
   }
 
   $("bigPhotoBtn").disabled = !p.photos.length;
-  $("sheetBody").scrollTop = 0;
+  $("photoNote").textContent = p.photos.length
+    ? `사진 ${p.photos.length}장${p.photos.length > 9 ? " 중 9장 먼저" : ""} · 눌러서 크게 보기`
+    : "사진 준비 중";
+  setTab("photos");
   $("sheet").classList.add("open");
 }
 
@@ -547,6 +618,20 @@ function init() {
   document.querySelectorAll(".chip").forEach((btn) => {
     btn.addEventListener("click", () => applyFilter(btn.dataset.cat));
   });
+
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => setTab(btn.dataset.tab));
+    btn.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const next = btn.dataset.tab === "photos" ? "info" : "photos";
+      setTab(next);
+      $(next === "photos" ? "tabPhotos" : "tabInfo").focus();
+    });
+  });
+  $("menuMore").addEventListener("click", () => {
+    setMenuExpanded(!$("menuList").classList.contains("expanded"));
+  });
+
   applyFilter("전체", { silent: true });
 
   /* 관심도 배지 → 말풍선 (배지는 시트를 열 때마다 다시 그려지므로 위임으로 처리) */
