@@ -75,12 +75,13 @@
     <h1 id="sName"></h1>
     <div class="meta" id="sMeta"></div>
     <div class="meta" id="sAddr"></div>
-    <div class="meta">데이터 출처: 네이버 블로그 검색 · 매일 갱신</div>
+    <div class="meta">데이터·사진 출처: 네이버 검색 · 매일 갱신</div>
     <button class="close" id="closeBtn" aria-label="닫기">✕</button>
   </header>
   <div class="grid" id="grid"></div>
   <div class="actions">
-    <a class="btn primary" id="igLink" target="_blank" rel="noopener">인스타에서 보기</a>
+    <a class="btn primary" id="igLink" target="_blank" rel="noopener">인스타</a>
+    <a class="btn" id="moreLink" target="_blank" rel="noopener">사진 더보기</a>
     <a class="btn" id="routeLink" target="_blank" rel="noopener">길찾기</a>
   </div>
 </section>
@@ -146,12 +147,13 @@ function openSheet(p) {
   $("sMeta").innerHTML = `최근 7일 블로그 <strong>${(p.recent7 ?? p.trend)}건</strong> · 누적 ${p.posts.toLocaleString()}건`;
   $("sAddr").textContent = p.address || "";
   $("igLink").href = p.insta;
+  $("moreLink").href = `https://search.naver.com/search.naver?where=image&query=${encodeURIComponent(p.name.replace(" (샘플)", ""))}`;
   $("routeLink").href = `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`;
 
   const grid = $("grid");
   grid.innerHTML = "";
   grid.scrollTop = 0;
-  const count = Math.max(p.photos.length, 9);
+  const count = p.photos.length || 9;
   for (let i = 0; i < count; i++) {
     const cell = document.createElement("div");
     cell.className = "ph";
@@ -159,6 +161,8 @@ function openSheet(p) {
       const img = document.createElement("img");
       img.src = p.photos[i];
       img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => { cell.style.display = "none"; };
       img.alt = `${p.name} 사진 ${i + 1}`;
       cell.appendChild(img);
     } else {
