@@ -7,7 +7,7 @@ Supabase places 테이블에 저장합니다. (표준 라이브러리만 사용,
   SUPABASE_URL                           https://xxxx.supabase.co
   SUPABASE_SERVICE_KEY                   service_role 키 (비밀! 코드/채팅/HTML에 넣지 마세요)
 """
-import os, sys, json, time, urllib.request, urllib.parse
+import os, sys, json, time, re, urllib.request, urllib.parse
 from datetime import datetime, timedelta, timezone
 
 NAVER_ID = os.environ.get("NAVER_CLIENT_ID")
@@ -20,6 +20,8 @@ if not all([NAVER_ID, NAVER_SECRET, SB_URL, SB_KEY]):
 
 KST = timezone(timedelta(hours=9))
 cutoff = (datetime.now(KST) - timedelta(days=7)).strftime("%Y%m%d")
+# 제목/요약에 이런 말이 들어간 글은 광고성으로 보고 최근 7일 건수에서 제외 (요약만 보므로 완벽하진 않음)
+AD_PATTERN = re.compile(r"협찬|광고|체험단|원고료|제공받|소정의|지원받|서포터즈")
 
 
 def request(url, headers, method="GET", body=None):
@@ -47,7 +49,11 @@ def naver_blog(query, max_pages=5):
         )
         total = data.get("total", 0)
         items = data.get("items", [])
-        recent += sum(1 for it in items if it.get("postdate", "0") >= cutoff)
+        recent += sum(
+            1 for it in items
+            if it.get("postdate", "0") >= cutoff
+            and not AD_PATTERN.search(it.get("title", "") + " " + it.get("description", ""))
+        )
         # 마지막 글이 이미 7일보다 오래됐거나 더 가져올 글이 없으면 중단
         if len(items) < 100 or items[-1].get("postdate", "0") < cutoff:
             break

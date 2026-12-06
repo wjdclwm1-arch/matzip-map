@@ -75,13 +75,12 @@
     <h1 id="sName"></h1>
     <div class="meta" id="sMeta"></div>
     <div class="meta" id="sAddr"></div>
-    <div class="meta">데이터·사진 출처: 네이버 검색 · 매일 갱신</div>
+    <div class="meta">검색 관심도: 최근 7일 네이버 검색량(상위=100점) · 출처: 네이버 · 매일 갱신</div>
     <button class="close" id="closeBtn" aria-label="닫기">✕</button>
   </header>
   <div class="grid" id="grid"></div>
   <div class="actions">
-    <a class="btn primary" id="igLink" target="_blank" rel="noopener">인스타</a>
-    <a class="btn" id="moreLink" target="_blank" rel="noopener">사진 더보기</a>
+    <a class="btn primary" id="moreLink" target="_blank" rel="noopener">사진 더보기</a>
     <a class="btn" id="routeLink" target="_blank" rel="noopener">길찾기</a>
   </div>
 </section>
@@ -97,16 +96,16 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 /* ===== 2. 샘플 데이터 (나중에 Supabase에서 불러오는 데이터로 교체) =====
    photos: 인스타 게시물 이미지 주소 배열. 비어 있으면 임시 타일이 보여요. */
 const SAMPLE_PLACES = [
-  { id: 1,  name: "성수 라멘집 (샘플)",     lat: 37.5446, lng: 127.0559, posts: 1240, trend: 38, insta: "https://www.instagram.com/explore/tags/성수라멘/",   photos: [] },
-  { id: 2,  name: "서울숲 브런치 (샘플)",   lat: 37.5469, lng: 127.0415, posts: 980,  trend: 24, insta: "https://www.instagram.com/explore/tags/서울숲브런치/", photos: [] },
-  { id: 3,  name: "연무장길 파스타 (샘플)", lat: 37.5427, lng: 127.0553, posts: 860,  trend: 52, insta: "https://www.instagram.com/explore/tags/성수파스타/",   photos: [] },
-  { id: 4,  name: "성수 베이커리 (샘플)",   lat: 37.5437, lng: 127.0518, posts: 2100, trend: 15, insta: "https://www.instagram.com/explore/tags/성수빵집/",     photos: [] },
-  { id: 5,  name: "뚝섬 고깃집 (샘플)",     lat: 37.5478, lng: 127.0472, posts: 640,  trend: 9,  insta: "https://www.instagram.com/explore/tags/성수고기/",     photos: [] },
-  { id: 6,  name: "성수 디저트 카페 (샘플)",lat: 37.5452, lng: 127.0621, posts: 1730, trend: 41, insta: "https://www.instagram.com/explore/tags/성수디저트/",   photos: [] },
-  { id: 7,  name: "서울숲 타코 (샘플)",     lat: 37.5441, lng: 127.0449, posts: 520,  trend: 63, insta: "https://www.instagram.com/explore/tags/성수타코/",     photos: [] },
-  { id: 8,  name: "성수 초밥 (샘플)",       lat: 37.5415, lng: 127.0571, posts: 710,  trend: 12, insta: "https://www.instagram.com/explore/tags/성수초밥/",     photos: [] },
-  { id: 9,  name: "아차산로 감자탕 (샘플)", lat: 37.5493, lng: 127.0544, posts: 390,  trend: 6,  insta: "https://www.instagram.com/explore/tags/성수맛집/",     photos: [] },
-  { id: 10, name: "성수 와인바 (샘플)",     lat: 37.5459, lng: 127.0586, posts: 1050, trend: 29, insta: "https://www.instagram.com/explore/tags/성수와인바/",   photos: [] }
+  { id: 1,  name: "성수 라멘집 (샘플)",     lat: 37.5446, lng: 127.0559, posts: 1240, trend: 38, photos: [] },
+  { id: 2,  name: "서울숲 브런치 (샘플)",   lat: 37.5469, lng: 127.0415, posts: 980,  trend: 24, photos: [] },
+  { id: 3,  name: "연무장길 파스타 (샘플)", lat: 37.5427, lng: 127.0553, posts: 860,  trend: 52, photos: [] },
+  { id: 4,  name: "성수 베이커리 (샘플)",   lat: 37.5437, lng: 127.0518, posts: 2100, trend: 15, photos: [] },
+  { id: 5,  name: "뚝섬 고깃집 (샘플)",     lat: 37.5478, lng: 127.0472, posts: 640,  trend: 9,  photos: [] },
+  { id: 6,  name: "성수 디저트 카페 (샘플)",lat: 37.5452, lng: 127.0621, posts: 1730, trend: 41, photos: [] },
+  { id: 7,  name: "서울숲 타코 (샘플)",     lat: 37.5441, lng: 127.0449, posts: 520,  trend: 63, photos: [] },
+  { id: 8,  name: "성수 초밥 (샘플)",       lat: 37.5415, lng: 127.0571, posts: 710,  trend: 12, photos: [] },
+  { id: 9,  name: "아차산로 감자탕 (샘플)", lat: 37.5493, lng: 127.0544, posts: 390,  trend: 6,  photos: [] },
+  { id: 10, name: "성수 와인바 (샘플)",     lat: 37.5459, lng: 127.0586, posts: 1050, trend: 29, photos: [] }
 ];
 
 let PLACES = SAMPLE_PLACES;
@@ -115,7 +114,7 @@ async function loadPlaces() {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/places?select=*,place_photos(image_url,post_url)&order=recent_7d.desc`,
+      `${SUPABASE_URL}/rest/v1/places?select=*,place_photos(image_url,post_url)&order=search_index.desc,recent_7d.desc`,
       { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
     );
     if (!res.ok) throw new Error("HTTP " + res.status);
@@ -124,9 +123,8 @@ async function loadPlaces() {
     if (valid.length) {
       PLACES = valid.map((r) => ({
         id: r.id, name: r.name, lat: r.lat, lng: r.lng,
-        posts: r.posts_total || 0, recent7: r.recent_7d || 0,
+        posts: r.posts_total || 0, recent7: r.recent_7d || 0, search: r.search_index || 0,
         address: r.address,
-        insta: r.insta_url || `https://www.instagram.com/explore/tags/${encodeURIComponent(r.name.replace(/\s|\(샘플\)/g, ""))}/`,
         photos: (r.place_photos || []).map((x) => x.image_url)
       }));
       $("count").textContent = `맛집 ${PLACES.length}곳`;
@@ -137,6 +135,13 @@ async function loadPlaces() {
   }
 }
 
+function computeScores() {
+  PLACES.forEach((p) => { if (p.search === undefined) p.search = p.trend || 0; });
+  PLACES.sort((a, b) => b.search - a.search);
+  const mx = Math.max(...PLACES.map((p) => p.search), 0);
+  PLACES.forEach((p) => { p.score = mx ? Math.round((p.search / mx) * 100) : 0; });
+}
+
 /* ===== 3. 지도 로직 ===== */
 const $ = (id) => document.getElementById(id);
 const TILE_COLORS = ["#fde2e4", "#e2ece9", "#dfe7fd", "#fff1d6", "#e8def8", "#d8f0ff"];
@@ -144,9 +149,8 @@ const FOODS = ["🍜", "🥐", "🍝", "🥩", "🍣", "🍰", "🌮", "🍷"];
 
 function openSheet(p) {
   $("sName").textContent = p.name;
-  $("sMeta").innerHTML = `최근 7일 블로그 <strong>${(p.recent7 ?? p.trend)}건</strong> · 누적 ${p.posts.toLocaleString()}건`;
+  $("sMeta").innerHTML = `검색 관심도 <strong>${p.score}점</strong> · 최근 7일 블로그 ${(p.recent7 ?? p.trend)}건`;
   $("sAddr").textContent = p.address || "";
-  $("igLink").href = p.insta;
   $("moreLink").href = `https://search.naver.com/search.naver?where=image&query=${encodeURIComponent(p.name.replace(" (샘플)", ""))}`;
   $("routeLink").href = `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`;
 
@@ -176,17 +180,18 @@ function openSheet(p) {
 }
 
 function init() {
+  computeScores();
   const map = new kakao.maps.Map($("map"), {
     center: new kakao.maps.LatLng(37.3422, 127.9202), // 원주 시내
     level: 6
   });
 
   let activeEl = null;
-  PLACES.forEach((p) => {
+  PLACES.forEach((p, rank) => {
     const el = document.createElement("div");
     el.className = "pin";
     el.innerHTML = `<div class="tag"></div><div class="tail"></div>`;
-    el.querySelector(".tag").textContent = p.name.replace(" (샘플)", "");
+    el.querySelector(".tag").textContent = (rank < 3 && p.score > 0 ? "🔥 " : "") + p.name.replace(" (샘플)", "");
     el.addEventListener("click", () => {
       if (activeEl) activeEl.classList.remove("active");
       el.classList.add("active");
