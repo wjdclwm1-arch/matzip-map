@@ -147,27 +147,50 @@
   .notice p { color: var(--sub); font-size: 14px; }
   .notice code { background: var(--line); padding: 2px 6px; border-radius: 4px; font-size: 13px; }
 
-  /* ===== 마커 ===== */
-  .pin { transform: translateY(-4px); display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-  .pin .tag {
-    display: flex; align-items: center; gap: 4px;
-    background: var(--pin, #f97316); color: #fff; font-size: var(--fs, 12px);
-    font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
-    box-shadow: 0 2px 8px rgba(0,0,0,.32);
+  /* ===== 마커: 하얀 원형 배지 + 컬러 테두리/아이콘 + 아래 위치 점 ===== */
+  .pin {
+    position: relative; width: var(--pw, 30px); height: calc(var(--pw, 30px) + 11px);
+    cursor: pointer; transform: translateY(-2px);
   }
-  .pin .tail { width: 0; height: 0; border: 6px solid transparent; border-top-color: var(--pin, #f97316); margin-top: -1px; }
-  .pin.t1 { --pin: #be123c; }
-  .pin.t2 { --pin: #e11d48; }
-  .pin.t3 { --pin: #f97316; }
-  .pin.t4 { --pin: #6b7280; }
+  .pin .pbadge {
+    position: absolute; top: 0; left: 0; width: var(--pw, 30px); height: var(--pw, 30px);
+    box-sizing: border-box; border-radius: 50%; background: #fff;
+    border: 2.75px solid var(--pin, #f43f5e);
+    box-shadow: 0 2px 6px rgba(0,0,0,.28), 0 0 0 1px rgba(255,255,255,.6);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pin .pbadge svg {
+    width: 58%; height: 58%; fill: none; stroke: var(--pin, #f43f5e);
+    stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .pin .pdot {
+    position: absolute; left: 50%; bottom: 0; width: 8px; height: 8px; margin-left: -4px;
+    border-radius: 50%; background: var(--pin, #f43f5e);
+    border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.32); box-sizing: border-box;
+  }
+  .pin .pname {
+    position: absolute; left: calc(100% + 4px); top: calc(var(--pw, 30px) / 2);
+    transform: translateY(-50%); white-space: nowrap;
+    font-size: 11.5px; font-weight: 750; letter-spacing: -.02em; color: #17181c;
+    text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 7px #fff, 0 1px 1px #fff;
+    pointer-events: none;
+  }
+  /* 음식점: 로즈-코랄 / 카페: 에메랄드-틸 / 술집: 인디고-바이올렛 (점수 높을수록 조금 더 진하게) */
+  .pin.cat-food { --pin: #f43f5e; }
+  .pin.cat-food.t1 { --pin: #be123c; }
+  .pin.cat-cafe { --pin: #0d9488; }
+  .pin.cat-cafe.t1 { --pin: #0f766e; }
+  .pin.cat-bar { --pin: #6366f1; }
+  .pin.cat-bar.t1 { --pin: #4f46e5; }
   .mchip.zero { opacity: .5; }
   .mp-hint { font-size: 11px; color: var(--sub); margin: 6px 2px 0; }
-  .pin.dim { opacity: .8; filter: grayscale(.55); }
-  .pin.active .tag { background: var(--ink); color: var(--bg); }
-  .pin.active .tail { border-top-color: var(--ink); }
-  body.zoom-far .pin .tag .pname { display: none; }
-  body.zoom-far .pin .tag { width: var(--dot, 26px); height: var(--dot, 26px); padding: 0; border-radius: 50%; justify-content: center; font-size: 13px; }
-  body.zoom-far .pin .tail { display: none; }
+  .pin.dim { --pin: #94a3b8; opacity: .9; }
+  .pin.active .pbadge { border-color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.3), 0 0 0 3px rgba(0,0,0,.12); }
+  .pin.active .pbadge svg { stroke: var(--ink); }
+  .pin.active .pdot { background: var(--ink); }
+  .pin.active .pname { font-weight: 850; }
+  body.zoom-far .pin .pname { display: none; }
+  body.zoom-far .pin { transform: translateY(-2px) scale(.86); transform-origin: 50% 100%; }
   .cluster {
     display: flex; align-items: center; justify-content: center; gap: 2px;
     min-width: 42px; height: 42px; padding: 0 10px; border-radius: 999px;
@@ -295,7 +318,11 @@
   .blogtip .none { opacity: .8; font-weight: 500; }
   .src-line { margin: 0 0 7px; font-size: 11px; font-weight: 650; opacity: .72; }
   .src-line a { color: inherit; text-decoration: underline; }
-  .fact .v .live-inline { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 750; background: var(--accent-soft); color: var(--accent); }
+  .fact .v .live-inline { display: inline-block; margin-top: 0; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 750; background: var(--accent-soft); color: var(--accent); vertical-align: baseline; }
+  .hours-lines { display: flex; flex-direction: column; gap: 4px; }
+  .hl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  .hl-k { flex: 0 0 auto; font-size: 11px; font-weight: 800; color: var(--sub); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; line-height: 1.35; }
+  .hl-v { font-size: 13px; font-weight: 500; }
   .fact .v .live-inline.ok { background: var(--ok-soft); color: var(--ok); }
   .fact .v .live-inline.warn { background: var(--warn-soft); color: var(--warn); }
   .fact .v .live-inline[hidden] { display: none; }
@@ -1005,6 +1032,27 @@ function fmtMins(m) {
   return r ? `${h}시간 ${r}분` : `${h}시간`;
 }
 
+/* 영업시간 문자열을 줄 단위로 나눈다.
+   "매일 11:00 ~ 22:30 (브레이크 14:30 ~ 17:00 · 라스트오더 20:15)"
+   → [{v:"매일 11:00 ~ 22:30"}, {k:"브레이크", v:"14:30 ~ 17:00"}, {k:"라스트오더", v:"20:15"}] */
+function hoursLines(hours) {
+  const raw = (hours || "").trim();
+  if (!raw) return null;
+  let base = raw, extra = [];
+  const m = raw.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+  if (m) {
+    base = m[1].trim();
+    extra = m[2].split(/\s*(?:·|,|\/)\s*/).map((s) => s.trim()).filter(Boolean);
+  }
+  const rows = [{ v: base }];
+  extra.forEach((seg) => {
+    const mm = seg.match(/^(브레이크(?:타임)?|휴게시간|라스트\s*오더|점심특선|주차|포장)\s*[:：]?\s*(.+)$/);
+    if (mm) rows.push({ k: mm[1].replace(/\s+/g, ""), v: mm[2].trim() });
+    else rows.push({ v: seg });
+  });
+  return rows;
+}
+
 /* 실시간 안내 문구 */
 function liveInfo(p, now) {
   now = now || new Date();
@@ -1264,13 +1312,25 @@ function tierOf(score) {
 }
 const TIER_COLOR = { 1: "#be123c", 2: "#e11d48", 3: "#f97316", 4: "#6b7280" };
 
+const PIN_ICONS = {
+  food: '<path d="M7 3v6.5a2.2 2.2 0 0 0 4.4 0V3"/><path d="M9.2 9.4V21"/><path d="M17.4 3c-1.4 1.3-2.1 3.1-2.1 5.2 0 1.7.8 2.8 2.1 3.1V21"/>',
+  cafe: '<path d="M4.6 8.2h10.4v5a4.8 4.8 0 0 1-4.8 4.8H9.4a4.8 4.8 0 0 1-4.8-4.8v-5Z"/><path d="M15 9.4h1.9a2.6 2.6 0 0 1 0 5.2H15"/><path d="M5.2 21h10"/><path d="M7.8 3v2M11.4 2.4v2.6"/>',
+  bar: '<path d="M4 4h12.5l-6.2 6.3L4 4Z"/><path d="M10.3 10.3V18"/><path d="M6.8 18h7"/>',
+};
+function pinCat(p) {
+  if (p.category === "카페") return "cafe";
+  if (p.category === "술집") return "bar";
+  return "food";
+}
+
 function buildPin(p) {
   const el = document.createElement("div");
-  el.className = `pin t${tierOf(p.score || 0)}`;
-  el.style.setProperty("--fs", (10 + Math.min(100, p.score || 0) / 16).toFixed(1) + "px");
-  el.style.setProperty("--dot", (22 + Math.min(100, p.score || 0) / 8).toFixed(0) + "px");
-  el.innerHTML = `<div class="tag">🔥<span class="pname"></span></div><div class="tail"></div>`;
+  const cat = pinCat(p);
+  el.className = `pin cat-${cat} t${tierOf(p.score || 0)}`;
+  el.style.setProperty("--pw", (28 + Math.min(100, p.score || 0) / 20).toFixed(0) + "px");
+  el.innerHTML = `<span class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${PIN_ICONS[cat]}</svg></span><span class="pdot"></span><span class="pname"></span>`;
   el.querySelector(".pname").textContent = pinName(p.name);
+  el.title = p.name;
   el.addEventListener("click", (e) => {
     e.stopPropagation();
     overlayCache.forEach((o) => o.el && o.el.classList.remove("active"));
@@ -1402,7 +1462,7 @@ function renderList() {
     const sub = p.oneLiner || [shortHours(p.hours), shortClosed(p.closed)].filter(Boolean).join(" · ");
     return `<div class="lv-row" data-id="${p.id}">
       <div class="lv-rank">${i + 1}</div>
-      <div class="lv-main"><b>${escapeHtml(p.name)}</b><p>${escapeHtml(sub)}</p><div class="lv-meta">${bits.join("")}</div></div>
+      <div class="lv-main"><b>${escapeHtml(displayName(p.name))}</b><p>${escapeHtml(sub)}</p><div class="lv-meta">${bits.join("")}</div></div>
       <div class="lv-side">
         <button class="heart" data-heart="${p.id}" aria-pressed="${isSaved(p)}" aria-label="맛도리">${isSaved(p) ? "♥" : "♡"}</button>
         <button class="cmp" data-cmp="${p.id}" aria-pressed="${COMPARE.includes(p.id)}">비교</button>
@@ -1503,7 +1563,13 @@ function openSheet(p, opts) {
   else { call.removeAttribute("href"); call.hidden = true; }
 
   const li = liveInfo(p);
-  const hoursCell = `${escapeHtml(p.hours || "매장 문의")}<span class="live-inline${li && li.cls ? " " + li.cls : ""}" id="liveInline"${li ? "" : " hidden"}>${li ? escapeHtml(li.text) : ""}</span>`;
+  const hl = hoursLines(p.hours);
+  const liveHtml = `<span class="live-inline${li && li.cls ? " " + li.cls : ""}" id="liveInline"${li ? "" : " hidden"}>${li ? escapeHtml(li.text) : ""}</span>`;
+  const hoursCell = hl
+    ? `<div class="hours-lines">${hl.map((r, i) => i === 0
+        ? `<div class="hl"><span class="hl-v">${escapeHtml(r.v)}</span>${liveHtml}</div>`
+        : `<div class="hl"><span class="hl-k">${escapeHtml(r.k || "")}</span><span class="hl-v">${escapeHtml(r.v)}</span></div>`).join("")}</div>`
+    : `<div class="hours-lines"><div class="hl"><span class="hl-v">매장 문의</span>${liveHtml}</div></div>`;
   const facts = [["🕒", "영업시간", hoursCell, true], ["📅", "휴무일", p.closed || "매장 문의"], ["🚗", "주차", p.parking || "매장 문의"]];
   if (p.phone) facts.push(["📞", "전화", `<a href="tel:${escapeHtml(p.phone.replace(/[^0-9+]/g, ""))}">${escapeHtml(p.phone)}</a>`]);
   if (p.nearestBus) facts.push(["🚌", "가까운 정류장", p.nearestBus]);
@@ -1570,7 +1636,7 @@ function openSheet(p, opts) {
 
   const sims = PLACES.filter((x) => x.id !== p.id).map((x) => ({ x, d: haversineKm(p, x) })).sort((a, b) => a.d - b.d).slice(0, 2);
   $("simSec").hidden = sims.length === 0;
-  $("similar").innerHTML = sims.map(({ x, d }) => `<button class="sim" data-sim="${x.id}"><b>${escapeHtml(x.name)}</b><span>${d < 1 ? Math.round(d * 1000) + "m" : d.toFixed(1) + "km"} · 🔥 ${x.score}점</span></button>`).join("");
+  $("similar").innerHTML = sims.map(({ x, d }) => `<button class="sim" data-sim="${x.id}"><b>${escapeHtml(displayName(x.name))}</b><span>${d < 1 ? Math.round(d * 1000) + "m" : d.toFixed(1) + "km"} · 🔥 ${x.score}점</span></button>`).join("");
 
   updateLiveNote();
   $("sheetBody").scrollTop = 0;
@@ -1797,7 +1863,7 @@ function renderSearchDrop() {
   drop.innerHTML = `<div class="sd-head">${hits.length}곳 찾았어요 · 눌러서 지도에서 보기</div>` + hits.map((p) => {
     const d = distText(p);
     return `<button class="sd-row" data-goto="${p.id}">
-      <span class="sd-main"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.oneLiner || [shortHours(p.hours), shortClosed(p.closed)].filter(Boolean).join(" · "))}${d ? " · " + d : ""}</small></span>
+      <span class="sd-main"><b>${escapeHtml(displayName(p.name))}</b><small>${escapeHtml(p.oneLiner || [shortHours(p.hours), shortClosed(p.closed)].filter(Boolean).join(" · "))}${d ? " · " + d : ""}</small></span>
       <span class="sd-score">${p.score}점</span>
     </button>`;
   }).join("");
@@ -2062,7 +2128,7 @@ function reportState() {
 function openReport(kind, place) {
   const st = reportState();
   if (st.count >= 2) { toast("오늘 제보 2건을 다 보냈어요. 내일 다시 보낼 수 있어요"); return; }
-  $("repPlace").innerHTML = PLACES.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("") + `<option value="new">새 맛집 (목록에 없음)</option>`;
+  $("repPlace").innerHTML = PLACES.map((p) => `<option value="${p.id}">${escapeHtml(displayName(p.name))}</option>`).join("") + `<option value="new">새 맛집 (목록에 없음)</option>`;
   $("repPlace").value = place ? String(place.id) : "new";
   $("repTitle").textContent = kind === "new" ? "새 맛집 추천" : "정보 수정·폐업 제보";
   $("repTypeWrap").hidden = kind === "new";
@@ -2140,7 +2206,7 @@ function renderFilterUI() {
 function renderHidden() {
   const list = PLACES.filter((p) => HIDDEN.has(p.id));
   $("hiddenBody").innerHTML = list.length
-    ? list.map((p) => `<div class="lv-row" style="cursor:default"><div class="lv-main"><b>${escapeHtml(p.name)}</b><p>${escapeHtml(p.address || "")}</p></div><button class="toggle" data-unhide="${p.id}">다시 보이기</button></div>`).join("")
+    ? list.map((p) => `<div class="lv-row" style="cursor:default"><div class="lv-main"><b>${escapeHtml(displayName(p.name))}</b><p>${escapeHtml(p.address || "")}</p></div><button class="toggle" data-unhide="${p.id}">다시 보이기</button></div>`).join("")
     : `<div class="lv-empty">숨긴 매장이 없어요.</div>`;
 }
 
@@ -2387,7 +2453,7 @@ function init() {
     if (!list.length) { toast("최근 본 매장이 없어요"); return; }
     VIEW_LIST = true; $("listview").classList.add("show");
     $("lvTitle").textContent = "최근 본 매장";
-    $("lvList").innerHTML = list.map((p) => `<div class="lv-row" data-id="${p.id}"><div class="lv-rank">·</div><div class="lv-main"><b>${escapeHtml(p.name)}</b><p>${escapeHtml(p.oneLiner || p.address || "")}</p></div><div class="lv-side"><span class="sd-score">${p.score}점</span></div></div>`).join("");
+    $("lvList").innerHTML = list.map((p) => `<div class="lv-row" data-id="${p.id}"><div class="lv-rank">·</div><div class="lv-main"><b>${escapeHtml(displayName(p.name))}</b><p>${escapeHtml(p.oneLiner || p.address || "")}</p></div><div class="lv-side"><span class="sd-score">${p.score}점</span></div></div>`).join("");
     SORT = "score";
     updateFilterDot();
   });
