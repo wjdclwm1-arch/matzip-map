@@ -14,7 +14,8 @@ jobs:
       KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-    steps:      - uses: actions/checkout@v4
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -22,4 +23,3 @@ jobs:
         run: python geocode_kakao.py
       - name: 블로그 게시물 수 갱신
         run: python collect_naver.py
-
