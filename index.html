@@ -208,15 +208,15 @@
 
   /* ===== 하단 시트 (2단 높이) ===== */
   .sheet {
-    position: absolute; z-index: 40; left: 0; right: 0; bottom: 0; height: 92%;
+    position: absolute; z-index: 40; left: 0; right: 0; bottom: 0; height: 0;
     max-width: 640px; margin: 0 auto; background: var(--bg);
-    border-radius: 22px 22px 0 0; box-shadow: 0 -6px 28px rgba(0,0,0,.24);
-    transform: translateY(100%); transition: transform .32s cubic-bezier(.2,.8,.2,1);
-    display: flex; flex-direction: column; will-change: transform;
+    border-radius: 22px 22px 0 0;
+    transition: height .32s cubic-bezier(.2,.8,.2,1);
+    display: flex; flex-direction: column; overflow: hidden;
     padding-bottom: env(safe-area-inset-bottom, 0px);
     touch-action: pan-y;
   }
-  .sheet.open { transform: translateY(0); }
+  .sheet.open { box-shadow: 0 -6px 28px rgba(0,0,0,.24); }
   .sheet.dragging { transition: none; }
   @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
 
@@ -1519,12 +1519,10 @@ function openSheet(p, opts) {
   updateLiveNote();
   $("sheetBody").scrollTop = 0;
   const sheetEl = $("sheet");
-  sheetEl.classList.add("open");
-  const m0 = sheetMetrics();
-  sheetEl.style.transition = "none";
-  sheetEl.style.transform = `translateY(${m0.closed}px)`;
+  sheetEl.classList.add("open", "dragging");
+  sheetEl.style.height = "0px";
   void sheetEl.offsetHeight;
-  sheetEl.style.transition = "";
+  sheetEl.classList.remove("dragging");
   requestAnimationFrame(() => setStage("peek"));
 
   RECENT = [p.id, ...RECENT.filter((id) => id !== p.id)].slice(0, 10);
@@ -1553,12 +1551,12 @@ function updateLiveNote() {
   }
 }
 
-/* 시트 2단 높이 */
+/* 시트 2단 높이 — 닫힘 0 / 기본 68% / 전체 92% */
 function sheetMetrics() {
   const vh = window.innerHeight;
-  const h = $("sheet").offsetHeight || vh * 0.92;
-  const peekVisible = Math.min(vh * 0.68, vh - 110);
-  return { closed: h, peek: Math.max(0, h - peekVisible), full: 0 };
+  const full = Math.round(vh * 0.92);
+  const peek = Math.round(Math.min(vh * 0.68, vh - 110));
+  return { closed: 0, peek, full, vh };
 }
 function setStage(s, animate) {
   const sheet = $("sheet");
@@ -1568,16 +1566,10 @@ function setStage(s, animate) {
   if (grabEl) grabEl.setAttribute("aria-label", s === "full" ? "시트 높이 조절 · 눌러서 접기" : "시트 높이 조절 · 눌러서 펼치기");
   if (animate === false) sheet.classList.add("dragging");
   else sheet.classList.remove("dragging");
-  if (s === "closed") {
-    sheet.style.transform = `translateY(${m.closed}px)`;
-    sheet.classList.remove("open");
-    document.body.classList.remove("sheet-full", "sheet-open");
-  } else {
-    sheet.classList.add("open");
-    sheet.style.transform = `translateY(${s === "full" ? m.full : m.peek}px)`;
-    document.body.classList.toggle("sheet-full", s === "full");
-    document.body.classList.toggle("sheet-open", true);
-  }
+  sheet.style.height = (s === "full" ? m.full : s === "peek" ? m.peek : m.closed) + "px";
+  sheet.classList.toggle("open", s !== "closed");
+  document.body.classList.toggle("sheet-full", s === "full");
+  document.body.classList.toggle("sheet-open", s !== "closed");
 }
 function closeSheet() {
   if (stage === "closed") return;
@@ -2176,11 +2168,11 @@ function init() {
 
   /* 시트 드래그 (2단) */
   const sheet = $("sheet"), grab = $("grab"), sheetHead = $("sheetHead");
-  let dragStartY = 0, dragStartT = 0, dragging = false, moved = 0;
-  const getT = () => { const m = new DOMMatrixReadOnly(getComputedStyle(sheet).transform); return m.m42; };
+  let dragStartY = 0, dragStartH = 0, dragging = false, moved = 0;
+  const getH = () => sheet.offsetHeight;
   const onDown = (y) => {
     if (stage === "closed") return;
-    dragging = true; moved = 0; dragStartY = y; dragStartT = getT();
+    dragging = true; moved = 0; dragStartY = y; dragStartH = getH();
     sheet.classList.add("dragging");
   };
   const onMove = (y) => {
@@ -2188,24 +2180,20 @@ function init() {
     const dy = y - dragStartY;
     moved = Math.max(moved, Math.abs(dy));
     const m = sheetMetrics();
-    const t = Math.min(m.closed, Math.max(0, dragStartT + dy));
-    sheet.style.transform = `translateY(${t}px)`;
+    const h = Math.min(m.full, Math.max(0, dragStartH - dy));
+    sheet.style.height = h + "px";
   };
   const onUp = () => {
     if (!dragging) return;
     dragging = false;
     lastDragAt = Date.now();
     const m = sheetMetrics();
-    const t = getT();
+    const h = getH();
     sheet.classList.remove("dragging");
     if (moved < 8) { setStage(stage === "full" ? "peek" : "full"); return; }
-    if (stage === "peek") {
-      if (t > m.peek + 110) closeSheet();
-      else if (t < m.peek - 40) setStage("full");
-      else setStage("peek");
-    } else if (stage === "full") {
-      if (t > 120) setStage("peek"); else setStage("full");
-    } else setStage(stage);
+    if (h <= m.peek - 90) closeSheet();
+    else if (h >= m.peek + (m.full - m.peek) * 0.5) setStage("full");
+    else setStage("peek");
   };
   const toggleStage = () => setStage(stage === "full" ? "peek" : "full");
   /* 드래그·탭은 핸들 바와 매장명 헤더 줄에서만 받는다(본문 스크롤과 충돌 방지) */
