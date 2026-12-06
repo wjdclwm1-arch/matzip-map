@@ -151,8 +151,8 @@
     background: rgba(8, 10, 14, .94); padding: 0; touch-action: pan-y;
   }
   .lb.open { display: flex; }
-  .lb .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 54px 0 64px; }
-  .lb img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+  .lb .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 54px 12px 64px; }
+  .lb img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; user-select: none; -webkit-user-drag: none; background: rgba(255,255,255,.04); }
   .lb .top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top,0px)) 16px 12px; color: #fff; }
   .lb .count { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .lb .name { font-size: 13px; color: rgba(255,255,255,.72); max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -435,11 +435,26 @@ function openLightbox(i) {
   showPhoto(i);
 }
 
+/* 네이버 썸네일(b150) 대신 원본 이미지 주소로 크게 본다 */
+function largeUrl(u) {
+  try {
+    const url = new URL(u);
+    if (url.hostname === "search.pstatic.net") {
+      const src = url.searchParams.get("src");
+      if (src && /^https?:\/\//.test(src)) return src;
+    }
+  } catch (e) { /* 그대로 사용 */ }
+  return u;
+}
+
 function showPhoto(i) {
   if (!lbPhotos.length) return;
   lbIndex = (i + lbPhotos.length) % lbPhotos.length;
   const img = $("lbImg");
-  img.src = lbPhotos[lbIndex];
+  const thumb = lbPhotos[lbIndex];
+  img.referrerPolicy = "no-referrer";
+  img.onerror = () => { if (img.src !== thumb) img.src = thumb; };
+  img.src = largeUrl(thumb);
   img.alt = `${$("lbName").textContent} 사진 ${lbIndex + 1}`;
   $("lbCount").textContent = `${lbIndex + 1} / ${lbPhotos.length}`;
   $("lbPrev").disabled = lbPhotos.length < 2;
