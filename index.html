@@ -523,7 +523,7 @@
 </div>
 
 <section class="sheet" id="sheet" role="dialog" aria-label="매장 상세" aria-modal="false">
-  <div class="grab" id="grab" aria-hidden="true"><i></i></div>
+  <div class="grab" id="grab" role="button" tabindex="0" aria-label="시트 높이 조절 · 눌러서 펼치기"><i></i></div>
   <header>
     <div class="head-top">
       <div class="title-col"><h1 id="sName"></h1></div>
@@ -838,8 +838,8 @@ function walkText(p) {
 }
 function priceLabel(v) {
   if (!v) return "";
-  if (v < 15000) return "1만 원대";
-  if (v < 25000) return "2만 원대";
+  if (v < 20000) return "1만 원대";
+  if (v < 30000) return "2만 원대";
   return "3만 원+";
 }
 function won(v) { return v ? v.toLocaleString("ko-KR") + "원" : ""; }
@@ -1003,9 +1003,9 @@ function passFilters(p) {
   if (Q && !matchQuery(p, Q)) return false;
   if (F.budget !== "전체") {
     if (!p.priceRange) return false;
-    if (F.budget === "1" && p.priceRange >= 15000) return false;
-    if (F.budget === "2" && (p.priceRange < 15000 || p.priceRange >= 25000)) return false;
-    if (F.budget === "3" && p.priceRange < 25000) return false;
+    if (F.budget === "1" && p.priceRange >= 20000) return false;
+    if (F.budget === "2" && (p.priceRange < 20000 || p.priceRange >= 30000)) return false;
+    if (F.budget === "3" && p.priceRange < 30000) return false;
   }
   if (F.freeParking && !hasFeat(p, /주차무료/)) return false;
   if (F.togo && !hasFeat(p, /포장|배달/)) return false;
@@ -1800,7 +1800,7 @@ const QR = (() => {
           if (mod[row][col - c] == null) {
             let dark = false;
             if (byteIndex < all.length) dark = ((all[byteIndex] >>> bitIndex) & 1) === 1;
-            if ((row + col) % 2 === 0) dark = !dark;
+            if ((row + (col - c)) % 2 === 0) dark = !dark;
             mod[row][col - c] = dark;
             bitIndex--;
             if (bitIndex === -1) { byteIndex++; bitIndex = 7; }
@@ -2135,6 +2135,7 @@ function init() {
   grab.addEventListener("pointerup", onUp);
   grab.addEventListener("pointercancel", onUp);
   grab.addEventListener("click", () => { if (Date.now() - lastDragAt > 320) { setStage(stage === "full" ? "peek" : "full"); } });
+  grab.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStage(stage === "full" ? "peek" : "full"); } });
   window.addEventListener("pointerup", onUp);
 
   /* 검색 */
