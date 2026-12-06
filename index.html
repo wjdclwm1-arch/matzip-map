@@ -1095,7 +1095,7 @@ function liveInfo(p, now) {
     return { cls: "ok", text: `영업 중 · 라스트오더 ${p.lastOrder}까지 ${fmtMins(lo - mins)}` };
   }
   if (st === "open") return { cls: "ok", text: "지금 영업 중" };
-  if (st === "shut" && info.open != null && info.open > mins) return { cls: "", text: `${fmtMins(info.open - mins)} 뒤 오픈 (${shortHours(p.hours)})` };
+  if (st === "shut" && info.open != null && info.open > mins) return { cls: "", text: `${fmtMins(info.open - mins)} 뒤 오픈` };
   if (st === "closed_today") return { cls: "", text: "오늘은 휴무예요" };
   return null;
 }
