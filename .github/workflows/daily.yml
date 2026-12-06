@@ -25,3 +25,5 @@ jobs:
         run: python collect_naver.py
       - name: 식당 사진 채우기
         run: python collect_photos.py
+      - name: 검색 관심도 수집
+        run: python collect_search_trend.py
