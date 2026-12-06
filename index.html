@@ -220,14 +220,15 @@
   .sheet.dragging { transition: none; }
   @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
 
-  .grab { flex: 0 0 auto; padding: 8px 0 4px; display: flex; justify-content: center; cursor: grab; touch-action: none; }
+  .grab { flex: 0 0 auto; padding: 9px 0 5px; display: flex; justify-content: center; cursor: grab; touch-action: none; }
   .grab i { display: block; width: 42px; height: 5px; border-radius: 999px; background: var(--line); }
 
-  .sheet header { flex: 0 0 auto; padding: 0 16px 12px; border-bottom: 1px solid var(--line); }
-  .head-top { display: flex; align-items: flex-start; gap: 8px; }
+  /* 헤더는 핸들 + 매장명 한 줄만 남겨 본문 스크롤 영역을 최대화 */
+  .sheet header { flex: 0 0 auto; padding: 0 14px 9px; border-bottom: 1px solid var(--line); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .head-top { display: flex; align-items: center; gap: 8px; }
   .title-col { flex: 1 1 auto; min-width: 0; }
-  .sheet h1 { font-size: clamp(17px, 4.6vw, 21px); line-height: 1.3; letter-spacing: -.03em; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; }
-  .head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding-top: 1px; }
+  .sheet h1 { font-size: clamp(16px, 4.4vw, 20px); line-height: 1.28; letter-spacing: -.03em; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
   .save {
     height: 32px; min-width: 32px; padding: 0 10px; white-space: nowrap;
     border: 0; border-radius: 999px; background: var(--card); color: var(--sub);
@@ -236,7 +237,8 @@
   .save[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
   .close { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--card); color: var(--ink); font-size: 15px; line-height: 1; cursor: pointer; }
   .close:focus-visible, .save:focus-visible, .btn:focus-visible, .lb button:focus-visible, .ph:focus-visible, .more:focus-visible, .iconbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .badges { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .sheet-lede { margin-bottom: 14px; }
+  .badges { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
   .badge {
     display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 650;
     padding: 4px 9px; border-radius: 999px; background: var(--card); color: var(--sub);
@@ -255,14 +257,16 @@
   a.badge { text-decoration: none; }
   .badge .q { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: rgba(214, 36, 110, .14); font-size: 10px; font-weight: 800; line-height: 1; }
   .badge .arrow { font-size: 11px; opacity: .65; }
+  /* 말풍선은 스크롤 컨테이너(.sheet-body) 안에서 잘리지 않도록 절대배치 대신 흐름 안에 펼친다 */
   .tip {
-    position: absolute; left: 0; top: calc(100% + 9px); z-index: 9; max-width: 282px;
+    position: relative; flex: 0 0 100%; width: 100%; max-width: 100%; margin-top: 1px;
     background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.55; font-weight: 500;
-    padding: 10px 13px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.22); word-break: keep-all;
+    padding: 10px 13px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.22);
+    word-break: keep-all; overflow-wrap: anywhere;
   }
   .tip::before { content: ""; position: absolute; top: -4px; left: var(--tip-arrow, 16px); width: 10px; height: 10px; background: var(--ink); transform: rotate(45deg); border-radius: 2px; }
   .tip[hidden] { display: none; }
-  .tip.blogtip { max-width: 300px; padding: 10px 13px; }
+  .tip.blogtip { max-width: 100%; padding: 10px 13px; }
   .blogtip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
   .blogtip li { line-height: 1.42; }
   .blogtip a { color: inherit; text-decoration: none; display: block; }
@@ -555,7 +559,7 @@
 
 <section class="sheet" id="sheet" role="dialog" aria-label="매장 상세" aria-modal="false" aria-hidden="true">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="시트 높이 조절 · 눌러서 펼치기"><i></i></div>
-  <header>
+  <header id="sheetHead" aria-label="매장명 줄 · 누르면 시트 펼치기">
     <div class="head-top">
       <div class="title-col"><h1 id="sName"></h1></div>
       <div class="head-actions">
@@ -563,12 +567,15 @@
         <button class="close" id="closeBtn" aria-label="닫기">✕</button>
       </div>
     </div>
-    <div class="badges" id="sBadges"></div>
-    <div class="addr"><span aria-hidden="true">📍</span><span id="sAddr"></span><button class="addr-copy" id="addrCopy" aria-label="주소 복사">복사</button></div>
-    <div class="summary" id="sSummary"></div>
   </header>
 
   <div class="sheet-body" id="sheetBody">
+    <div class="sheet-lede">
+      <div class="badges" id="sBadges"></div>
+      <div class="addr"><span aria-hidden="true">📍</span><span id="sAddr"></span><button class="addr-copy" id="addrCopy" aria-label="주소 복사">복사</button></div>
+      <div class="summary" id="sSummary"></div>
+    </div>
+
     <div class="live" id="liveNote" hidden></div>
 
     <section class="sec">
@@ -1550,13 +1557,15 @@ function updateLiveNote() {
 function sheetMetrics() {
   const vh = window.innerHeight;
   const h = $("sheet").offsetHeight || vh * 0.92;
-  const peekVisible = Math.min(vh * 0.52, vh - 110);
+  const peekVisible = Math.min(vh * 0.68, vh - 110);
   return { closed: h, peek: Math.max(0, h - peekVisible), full: 0 };
 }
 function setStage(s, animate) {
   const sheet = $("sheet");
   const m = sheetMetrics();
   stage = s;
+  const grabEl = $("grab");
+  if (grabEl) grabEl.setAttribute("aria-label", s === "full" ? "시트 높이 조절 · 눌러서 접기" : "시트 높이 조절 · 눌러서 펼치기");
   if (animate === false) sheet.classList.add("dragging");
   else sheet.classList.remove("dragging");
   if (s === "closed") {
@@ -1588,10 +1597,7 @@ function closeSheet() {
 function positionTip() {
   const tip = $("scoreTip"), btn = $("scoreBadge"), box = $("sBadges");
   if (!tip || !btn || !box) return;
-  const w = Math.min(282, box.clientWidth);
-  const left = Math.min(Math.max(0, btn.offsetLeft - 12), Math.max(0, box.clientWidth - w));
-  tip.style.left = left + "px";
-  tip.style.setProperty("--tip-arrow", Math.max(10, btn.offsetLeft - left + 10) + "px");
+  tip.style.setProperty("--tip-arrow", Math.max(14, btn.offsetLeft + 8) + "px");
 }
 function closeScoreTip() { const t = $("scoreTip"), b = $("scoreBadge"); if (t) t.hidden = true; if (b) b.setAttribute("aria-expanded", "false"); }
 function toggleScoreTip() {
@@ -1613,10 +1619,7 @@ function blogTipHtml(p, blogUrl) {
 function positionBlogTip() {
   const tip = $("blogTip"), btn = $("blogBadge"), box = $("sBadges");
   if (!tip || !btn || !box) return;
-  const w = Math.min(300, box.clientWidth);
-  const left = Math.min(Math.max(0, btn.offsetLeft - 12), Math.max(0, box.clientWidth - w));
-  tip.style.left = left + "px";
-  tip.style.setProperty("--tip-arrow", Math.max(10, btn.offsetLeft - left + 10) + "px");
+  tip.style.setProperty("--tip-arrow", Math.max(14, btn.offsetLeft + 8) + "px");
 }
 function closeBlogTip() { const t = $("blogTip"), b = $("blogBadge"); if (t) t.hidden = true; if (b) b.setAttribute("aria-expanded", "false"); }
 /* 광고 청정/주의 말풍선 */
@@ -2172,7 +2175,7 @@ function init() {
   kakao.maps.event.addListener(map, "idle", renderMarkers);
 
   /* 시트 드래그 (2단) */
-  const sheet = $("sheet"), grab = $("grab");
+  const sheet = $("sheet"), grab = $("grab"), sheetHead = $("sheetHead");
   let dragStartY = 0, dragStartT = 0, dragging = false, moved = 0;
   const getT = () => { const m = new DOMMatrixReadOnly(getComputedStyle(sheet).transform); return m.m42; };
   const onDown = (y) => {
@@ -2204,12 +2207,27 @@ function init() {
       if (t > 120) setStage("peek"); else setStage("full");
     } else setStage(stage);
   };
-  grab.addEventListener("pointerdown", (e) => { onDown(e.clientY); grab.setPointerCapture && grab.setPointerCapture(e.pointerId); });
-  grab.addEventListener("pointermove", (e) => { if (dragging) { e.preventDefault(); onMove(e.clientY); } });
-  grab.addEventListener("pointerup", onUp);
-  grab.addEventListener("pointercancel", onUp);
-  grab.addEventListener("click", () => { if (Date.now() - lastDragAt > 320) { setStage(stage === "full" ? "peek" : "full"); } });
-  grab.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStage(stage === "full" ? "peek" : "full"); } });
+  const toggleStage = () => setStage(stage === "full" ? "peek" : "full");
+  /* 드래그·탭은 핸들 바와 매장명 헤더 줄에서만 받는다(본문 스크롤과 충돌 방지) */
+  const attachSheetDrag = (el, isHeader) => {
+    const onControl = (e) => isHeader && e.target.closest("button, a, input, textarea, select");
+    el.addEventListener("pointerdown", (e) => {
+      if (stage === "closed" || onControl(e)) return;
+      onDown(e.clientY);
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    });
+    el.addEventListener("pointermove", (e) => { if (dragging) { e.preventDefault(); onMove(e.clientY); } });
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    el.addEventListener("click", (e) => {
+      if (onControl(e)) return;
+      if (Date.now() - lastDragAt < 320) return;
+      toggleStage();
+    });
+  };
+  attachSheetDrag(grab, false);
+  attachSheetDrag(sheetHead, true);
+  grab.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStage(); } });
   window.addEventListener("pointerup", onUp);
 
   /* 검색 */
