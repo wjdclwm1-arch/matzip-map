@@ -23,3 +23,5 @@ jobs:
         run: python geocode_kakao.py
       - name: 블로그 게시물 수 갱신
         run: python collect_naver.py
+      - name: 식당 사진 채우기
+        run: python collect_photos.py
