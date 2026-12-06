@@ -1,0 +1,19 @@
+name: discover-wonju
+
+on:
+  workflow_dispatch:        # 수동 실행 전용 (발굴은 가끔만)
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    env:
+      KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 원주 맛집 후보 발굴 (is_active=false 로 적재)
+        run: python discover_wonju.py
