@@ -208,6 +208,21 @@
   .me-dot { width: 18px; height: 18px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(37,99,235,.22), 0 2px 6px rgba(0,0,0,.35); }
   .me-wrap { transform: translate(-50%, -50%); }
 
+  /* ===== 겹친 매장 목록 (클러스터 카드) ===== */
+  .clist {
+    position: absolute; z-index: 45; left: 50%; transform: translateX(-50%); bottom: 16px;
+    width: min(92%, 440px); background: var(--bg); border-radius: 16px;
+    box-shadow: 0 10px 32px rgba(0,0,0,.3); padding: 10px 12px 6px;
+  }
+  .clist[hidden] { display: none; }
+  .clist-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 8px; border-bottom: 1px solid var(--line); }
+  .clist-head b { flex: 1 1 auto; font-size: 13px; font-weight: 750; }
+  .clist-body { max-height: 42vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: 4px; }
+  .clist-row { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 9px 4px; cursor: pointer; font: inherit; color: var(--ink); }
+  .clist-row:last-child { border-bottom: 0; }
+  .clist-row b { font-size: 14px; letter-spacing: -.02em; }
+  .clist-row span { font-size: 11.5px; color: var(--sub); }
+
   /* ===== 목록 뷰 ===== */
   .listview {
     position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto;
@@ -620,6 +635,11 @@
     <h2 id="nTitle">카카오 JavaScript 키가 필요해요</h2>
     <p id="nBody">파일의 <code>KAKAO_KEY</code> 값을 발급받은 키로 바꿔주세요.</p>
   </div>
+</div>
+
+<div class="clist" id="clist" role="dialog" aria-label="겹친 매장 목록" hidden>
+  <div class="clist-head"><b id="clistTitle"></b><button class="close" id="clistClose" aria-label="닫기">✕</button></div>
+  <div class="clist-body" id="clistBody"></div>
 </div>
 
 <section class="sheet" id="sheet" role="dialog" aria-label="매장 상세" aria-modal="false" aria-hidden="true">
@@ -1346,6 +1366,42 @@ function starHtml(p) {
   return n ? `<span class="pstars" aria-hidden="true">${STAR_SVG.repeat(n)}</span>` : "";
 }
 
+/* 매장이 시트에 가려지지 않는 지도 상단 영역(약 24%)에 오도록 부드럽게 이동 */
+function panToPlace(p) {
+  if (!map || !p) return;
+  try {
+    const el = $("map");
+    const w = el.clientWidth, h = el.clientHeight;
+    const proj = map.getProjection();
+    const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(p.lat, p.lng));
+    const px = pt.x != null ? pt.x : pt.getX();
+    const py = pt.y != null ? pt.y : pt.getY();
+    const desiredX = w / 2, desiredY = h * 0.24;
+    const cx = w / 2 - (desiredX - px);
+    const cy = h / 2 - (desiredY - py);
+    const center = proj.coordsFromContainerPoint(new kakao.maps.Point(cx, cy));
+    map.panTo(center);
+  } catch (err) {
+    map.panTo(new kakao.maps.LatLng(p.lat, p.lng));
+  }
+}
+
+/* 겹친 매장 목록 카드 */
+function showClusterList(group) {
+  if (!group || !group.items || !group.items.length) return;
+  const items = group.items.map((i) => i.p).sort((a, b) => (b.score || 0) - (a.score || 0));
+  $("clistTitle").textContent = `모여 있는 매장 ${items.length}곳`;
+  $("clistBody").innerHTML = items.map((p) => {
+    const meta = [catOf(p), p.cuisine, `🔥 ${p.score || 0}점`].filter(Boolean).join(" · ");
+    return `<button type="button" class="clist-row" data-clist="${p.id}"><b>${escapeHtml(displayName(p.name))}</b><span>${escapeHtml(meta)}</span></button>`;
+  }).join("");
+  $("clist").hidden = false;
+}
+function closeClusterList() {
+  const el = $("clist");
+  if (el) el.hidden = true;
+}
+
 function buildPin(p) {
   const el = document.createElement("div");
   const cat = pinCat(p);
@@ -1358,7 +1414,8 @@ function buildPin(p) {
     e.stopPropagation();
     overlayCache.forEach((o) => o.el && o.el.classList.remove("active"));
     el.classList.add("active");
-    map.panTo(new kakao.maps.LatLng(p.lat - 0.0014, p.lng));
+    closeClusterList();
+    panToPlace(p);
     openSheet(p);
   });
   const overlay = new kakao.maps.CustomOverlay({ map: null, position: new kakao.maps.LatLng(p.lat, p.lng), content: el, yAnchor: 1 });
@@ -1378,8 +1435,13 @@ function makeCluster(group) {
   el.title = group.items.map((p) => p.name).join(", ");
   el.addEventListener("click", (e) => {
     e.stopPropagation();
-    map.setLevel(Math.max(3, map.getLevel() - 2));
-    map.panTo(new kakao.maps.LatLng(group.lat, group.lng));
+    const level = map.getLevel();
+    const pos = new kakao.maps.LatLng(group.lat, group.lng);
+    /* 더 확대해도 분리되지 않는 단계(최대 확대 근처)에서는 묶인 매장 목록을 보여준다 */
+    if (level <= 2) { showClusterList(group); return; }
+    const target = Math.max(2, level - 2);
+    map.setLevel(target, { anchor: pos, animate: { duration: 420 } });
+    map.panTo(pos);
   });
   const overlay = new kakao.maps.CustomOverlay({ map, position: new kakao.maps.LatLng(group.lat, group.lng), content: el, yAnchor: 0.5 });
   clusterViews.push(overlay);
@@ -1544,6 +1606,7 @@ function toggleSaved(p) {
 function openSheet(p, opts) {
   SELECTED = p;
   closeMenu();
+  closeClusterList();
   $("sheet").setAttribute("aria-hidden", "false");
   const now = new Date();
   const shownName = displayName(p.name);
@@ -2468,7 +2531,7 @@ function init() {
     const iv = setInterval(() => {
       toast("🎲 " + list[Math.floor(Math.random() * list.length)].name);
       if (++n >= 8) { clearInterval(iv); const pick = list[Math.floor(Math.random() * list.length)];
-        map.setLevel(4); map.panTo(new kakao.maps.LatLng(pick.lat - 0.0012, pick.lng)); openSheet(pick); toast("오늘은 여기!"); }
+        map.setLevel(4); panToPlace(pick); openSheet(pick); toast("오늘은 여기!"); }
     }, 90);
   });
   $("mpRecent").addEventListener("click", () => {
@@ -2561,11 +2624,24 @@ function init() {
   });
 
   /* 내 기록에 있는 '주변 다른 맛집' */
+  /* 겹친 매장 목록 카드 */
+  $("clistClose").addEventListener("click", closeClusterList);
+  $("clistBody").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-clist]");
+    if (!b) return;
+    const p = PLACES.find((x) => x.id === Number(b.dataset.clist));
+    if (!p) return;
+    closeClusterList();
+    panToPlace(p);
+    openSheet(p);
+  });
+  $("map").addEventListener("click", closeClusterList);
+
   $("similar").addEventListener("click", (e) => {
     const b = e.target.closest("[data-sim]");
     if (!b) return;
     const p = PLACES.find((x) => x.id === Number(b.dataset.sim));
-    if (p) { map.setLevel(Math.min(map.getLevel(), 4)); map.panTo(new kakao.maps.LatLng(p.lat - 0.0012, p.lng)); openSheet(p); }
+    if (p) { map.setLevel(Math.min(map.getLevel(), 4)); panToPlace(p); openSheet(p); }
   });
 
   applyFilter({ silent: true });
