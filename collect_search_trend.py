@@ -180,6 +180,8 @@ def summary(p, parts, c, score_value):
 
     if ad < 5:
         bits.append(f"광고 {ad:.0f}%")
+    elif ad >= 40:
+        bits.append(f"광고 {ad:.0f}% · 광고 많음 주의")
     else:
         bits.append(f"광고 {ad:.0f}%로 많음")
     if pat >= 10:
@@ -190,7 +192,7 @@ def summary(p, parts, c, score_value):
 
 
 def main():
-    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area,search_keywords,score_parts", sb_headers())
+    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area,search_keywords,score_parts,real_score", sb_headers())
     print(f"식당 {len(places)}곳, 기간 {start}~{end}(30일), 기준 키워드 '{ANCHOR}'")
     idx = {}
     trend_parts = {}
@@ -228,6 +230,8 @@ def main():
         s = steady_ratio(c)
         body = {
             "search_index": idx[p["id"]],
+            # 점수를 덮어쓰기 전에 직전 값을 남겨 화면에서 ▲/▼로 비교한다
+            "prev_score": p.get("real_score") or 0,
             "real_score": sc,
             "score_summary": summary(p, parts, c, sc),
             "score_parts": {

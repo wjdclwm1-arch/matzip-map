@@ -1,0 +1,17 @@
+{
+  "name": "요즘 맛집 지도 · 원주",
+  "short_name": "맛집 지도",
+  "description": "원주 맛집의 영업시간·메뉴·주차·전화번호를 지도에서. 광고를 뺀 실속 관심도와 내 맛도리까지.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#d6246e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
