@@ -394,9 +394,9 @@ function shortHours(h) {
 }
 function shortClosed(c) {
   const s = (c || "").trim();
-  if (!s) return "휴무 문의";
-  if (/연중무휴|없음/.test(s)) return "연중무휴";
-  if (/^매주\s*/.test(s)) return s.replace(/^매주\s*/, "") + " 휴무";
+  if (!s || /연중무휴|없음/.test(s)) return "";
+  const m = s.match(/매주\s*([월화수목금토일])요일/);
+  if (m) return `${m[1]} 휴무`;
   return s;
 }
 function shortParking(v) {
@@ -444,7 +444,7 @@ function openSheet(p) {
   positionTip();
 
   $("sAddr").textContent = p.address || "주소 정보 없음";
-  $("sSummary").textContent = [shortHours(p.hours), shortClosed(p.closed), shortParking(p.parking)].join(" · ");
+  $("sSummary").textContent = [shortHours(p.hours), shortClosed(p.closed), shortParking(p.parking)].filter(Boolean).join(" · ");
   $("sSummary").title = `영업 ${p.hours || "문의"}\n휴무 ${p.closed || "문의"}\n주차 ${p.parking || "문의"}`;
   $("routeLink").href = `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`;
 
