@@ -347,6 +347,7 @@
   .cmpbar { position: absolute; z-index: 45; left: 50%; transform: translate(-50%, 16px); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 9px 12px 9px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
   .cmpbar.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   body.sheet-open .cmpbar { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+  body.sheet-open:not(.sheet-full) .cmpbar { display: none; }
   .cmpbar button { border: 0; border-radius: 999px; padding: 7px 11px; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; background: var(--accent); color: #fff; }
   .cmpbar button.ghost { background: rgba(255,255,255,.16); color: inherit; }
 
