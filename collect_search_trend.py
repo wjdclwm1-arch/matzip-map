@@ -19,6 +19,7 @@ Supabase places 에 저장합니다.
   - 표본 20건 미만이면 신뢰도 감쇠
 
 필요한 환경변수: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_KEY
+  (is_active = true 로 공개된 매장만 계산한다)
 선택: ANCHOR_KEYWORD (기본 '원주 맛집')
 """
 import os, sys, json, time, math, urllib.request
@@ -192,7 +193,7 @@ def summary(p, parts, c, score_value):
 
 
 def main():
-    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area,search_keywords,score_parts,real_score", sb_headers())
+    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area,search_keywords,score_parts,real_score&is_active=eq.true", sb_headers())
     print(f"식당 {len(places)}곳, 기간 {start}~{end}(30일), 기준 키워드 '{ANCHOR}'")
     idx = {}
     trend_parts = {}

@@ -219,6 +219,13 @@
   .sheet.open { box-shadow: 0 -6px 28px rgba(0,0,0,.24); }
   .sheet.dragging { transition: none; }
   @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
+  @media (max-width: 400px) {
+    .badges { gap: 4px; }
+    .badge { font-size: 10.5px; padding: 3px 7px; }
+    button.badge { font-size: 10.5px; }
+    .badge .q { width: 12px; height: 12px; font-size: 9px; }
+    .stbadge { font-size: 9.5px; padding: 2px 4px; }
+  }
 
   .grab { flex: 0 0 auto; padding: 9px 0 5px; display: flex; justify-content: center; cursor: grab; touch-action: none; }
   .grab i { display: block; width: 42px; height: 5px; border-radius: 999px; background: var(--line); }
@@ -226,8 +233,17 @@
   /* 헤더는 핸들 + 매장명 한 줄만 남겨 본문 스크롤 영역을 최대화 */
   .sheet header { flex: 0 0 auto; padding: 0 14px 9px; border-bottom: 1px solid var(--line); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
   .head-top { display: flex; align-items: center; gap: 8px; }
-  .title-col { flex: 1 1 auto; min-width: 0; }
-  .sheet h1 { font-size: clamp(16px, 4.4vw, 20px); line-height: 1.28; letter-spacing: -.03em; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  /* 상태 배지: 헤더의 매장명 앞에 두 글자로만 표시 (영업 중=초록·종료=회색) */
+  .title-col { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+  .title-col h1 { flex: 1 1 auto; min-width: 0; }
+  .stbadge {
+    flex: 0 0 auto; font-size: 10px; font-weight: 800; letter-spacing: -.02em;
+    padding: 2px 5px; border-radius: 6px; line-height: 1.25;
+    background: var(--ok-soft); color: var(--ok);
+  }
+  .stbadge.off { background: var(--card); color: var(--sub); }
+  .stbadge[hidden] { display: none; }
+  .sheet h1 { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.26; letter-spacing: -.03em; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
   .save {
     height: 32px; min-width: 32px; padding: 0 10px; white-space: nowrap;
@@ -238,10 +254,12 @@
   .close { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--card); color: var(--ink); font-size: 15px; line-height: 1; cursor: pointer; }
   .close:focus-visible, .save:focus-visible, .btn:focus-visible, .lb button:focus-visible, .ph:focus-visible, .more:focus-visible, .iconbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .sheet-lede { margin-bottom: 14px; }
-  .badges { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
+  .badges { position: relative; display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
+  .badges::-webkit-scrollbar { display: none; }
   .badge {
-    display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 650;
-    padding: 4px 9px; border-radius: 999px; background: var(--card); color: var(--sub);
+    display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 650;
+    padding: 3px 8px; border-radius: 999px; background: var(--card); color: var(--sub);
+    white-space: nowrap; flex: 0 0 auto;
   }
   .badge.hot { background: var(--accent-soft); color: var(--accent); }
   .badge.clean { background: var(--ok-soft); color: var(--ok); }
@@ -253,13 +271,14 @@
   .badge.st-shut { background: var(--card); color: var(--sub); }
   .badge.delta.up { color: #c2410c; background: var(--warn-soft); }
   .badge.delta.down { color: #2563eb; background: rgba(37,99,235,.10); }
-  button.badge { border: 0; font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer; }
+  button.badge { border: 0; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
   a.badge { text-decoration: none; }
   .badge .q { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: rgba(214, 36, 110, .14); font-size: 10px; font-weight: 800; line-height: 1; }
   .badge .arrow { font-size: 11px; opacity: .65; }
-  /* 말풍선은 스크롤 컨테이너(.sheet-body) 안에서 잘리지 않도록 절대배치 대신 흐름 안에 펼친다 */
+  /* 말풍선은 배지 줄 아래에 한 줄 전체 폭으로 펼친다 (배지 줄은 1줄 고정) */
+  .tips { position: relative; }
   .tip {
-    position: relative; flex: 0 0 100%; width: 100%; max-width: 100%; margin-top: 1px;
+    position: relative; display: block; width: 100%; max-width: 100%; margin-top: 6px;
     background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.55; font-weight: 500;
     padding: 10px 13px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.22);
     word-break: keep-all; overflow-wrap: anywhere;
@@ -274,6 +293,18 @@
   .blogtip .bdate { display: block; font-size: 11px; opacity: .62; margin-top: 2px; font-weight: 500; }
   .blogtip .more-link { display: inline-block; margin-top: 2px; font-size: 12px; font-weight: 700; text-decoration: underline; }
   .blogtip .none { opacity: .8; font-weight: 500; }
+  .src-line { margin: 0 0 7px; font-size: 11px; font-weight: 650; opacity: .72; }
+  .src-line a { color: inherit; text-decoration: underline; }
+  .fact .v .live-inline { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 750; background: var(--accent-soft); color: var(--accent); }
+  .fact .v .live-inline.ok { background: var(--ok-soft); color: var(--ok); }
+  .fact .v .live-inline.warn { background: var(--warn-soft); color: var(--warn); }
+  .fact .v .live-inline[hidden] { display: none; }
+  .grid-src { margin-top: 6px; font-size: 11px; color: var(--sub); text-align: center; line-height: 1.5; }
+  .grid-src a { color: inherit; text-decoration: underline; font-weight: 650; }
+  .grid-src[hidden] { display: none; }
+  .lb-src { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; font-size: 11.5px; color: rgba(255,255,255,.82); padding: 0 16px; }
+  .lb-src a { color: inherit; text-decoration: underline; font-weight: 650; }
+  .lb-src[hidden] { display: none; }
   .addr { margin-top: 9px; font-size: 12.5px; color: var(--sub); display: flex; gap: 5px; align-items: flex-start; line-height: 1.45; }
   .addr #sAddr { flex: 1 1 auto; min-width: 0; }
   .addr-copy { flex: 0 0 auto; border: 1px solid var(--line); background: var(--bg); color: var(--sub); border-radius: 7px; padding: 1px 7px; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
@@ -561,7 +592,7 @@
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="시트 높이 조절 · 눌러서 펼치기"><i></i></div>
   <header id="sheetHead" aria-label="매장명 줄 · 누르면 시트 펼치기">
     <div class="head-top">
-      <div class="title-col"><h1 id="sName"></h1></div>
+      <div class="title-col"><span class="stbadge" id="sStatus" hidden>영업</span><h1 id="sName"></h1></div>
       <div class="head-actions">
         <button class="save" id="saveBtn" aria-pressed="false" aria-label="맛도리에 담기">♡ 맛도리</button>
         <button class="close" id="closeBtn" aria-label="닫기">✕</button>
@@ -572,11 +603,10 @@
   <div class="sheet-body" id="sheetBody">
     <div class="sheet-lede">
       <div class="badges" id="sBadges"></div>
+      <div class="tips" id="sTips"></div>
       <div class="addr"><span aria-hidden="true">📍</span><span id="sAddr"></span><button class="addr-copy" id="addrCopy" aria-label="주소 복사">복사</button></div>
       <div class="summary" id="sSummary"></div>
     </div>
-
-    <div class="live" id="liveNote" hidden></div>
 
     <section class="sec">
       <div class="sec-title">매장 정보</div>
@@ -599,6 +629,7 @@
       <div class="grid" id="grid"></div>
       <button class="more" id="photoMore" type="button" aria-expanded="false" hidden></button>
       <p class="grid-note" id="photoNote"></p>
+      <p class="grid-src" id="photoSrc" hidden></p>
     </section>
 
     <section class="sec">
@@ -789,6 +820,7 @@
   </div>
   <button class="nav prev" id="lbPrev" aria-label="이전 사진">‹</button>
   <button class="nav next" id="lbNext" aria-label="다음 사진">›</button>
+  <div class="lb-src" id="lbSrc" hidden></div>
   <div class="hint">좌우로 밀거나 화살표로 넘겨 보세요</div>
 </div>
 
@@ -960,6 +992,19 @@ const STATUS_LABEL = { open: "영업 중", break: "브레이크타임", shut: "�
 const STATUS_CLASS = { open: "st-open", break: "st-break", shut: "st-shut", closed_today: "st-shut" };
 const isDim = (st) => st === "shut" || st === "closed_today" || st === "break";
 
+/* 화면에 보여줄 매장명: 검색·수집용 접미사('본점')를 떼고 깔끔하게 */
+function displayName(name) {
+  return (name || "").replace(/\s*본점\s*$/, "").replace(/\s+/g, " ").trim() || name || "";
+}
+
+/* 분 단위 → 읽기 쉬운 표기 (60분 이상은 X시간 Y분) */
+function fmtMins(m) {
+  m = Math.max(0, Math.round(m));
+  const h = Math.floor(m / 60), r = m % 60;
+  if (!h) return `${r}분`;
+  return r ? `${h}시간 ${r}분` : `${h}시간`;
+}
+
 /* 실시간 안내 문구 */
 function liveInfo(p, now) {
   now = now || new Date();
@@ -968,14 +1013,14 @@ function liveInfo(p, now) {
   const mins = now.getHours() * 60 + now.getMinutes();
   const lo = p.lastOrder ? hm(p.lastOrder) : null;
   const be = p.breakEnd ? hm(p.breakEnd) : (info.brk ? info.brk[1] : null);
-  if (st === "break" && be != null) return { cls: "warn", text: `브레이크타임 · 약 ${Math.max(1, be - mins)}분 뒤 오픈` };
+  if (st === "break" && be != null) return { cls: "warn", text: `브레이크타임 · 약 ${fmtMins(be - mins)} 뒤 오픈` };
   if (st === "open" && lo != null) {
     if (mins >= lo) return { cls: "warn", text: `라스트오더 ${p.lastOrder} 지남 · 주문 마감` };
-    if (lo - mins <= 60) return { cls: "warn", text: `곧 마감 · 라스트오더까지 ${lo - mins}분` };
-    return { cls: "ok", text: `영업 중 · 라스트오더 ${p.lastOrder}까지 ${lo - mins}분` };
+    if (lo - mins <= 60) return { cls: "warn", text: `곧 마감 · 라스트오더까지 ${fmtMins(lo - mins)}` };
+    return { cls: "ok", text: `영업 중 · 라스트오더 ${p.lastOrder}까지 ${fmtMins(lo - mins)}` };
   }
   if (st === "open") return { cls: "ok", text: "지금 영업 중" };
-  if (st === "shut" && info.open != null && info.open > mins) return { cls: "", text: `${info.open - mins}분 뒤 오픈 (${shortHours(p.hours)})` };
+  if (st === "shut" && info.open != null && info.open > mins) return { cls: "", text: `${fmtMins(info.open - mins)} 뒤 오픈 (${shortHours(p.hours)})` };
   if (st === "closed_today") return { cls: "", text: "오늘은 휴무예요" };
   return null;
 }
@@ -999,6 +1044,7 @@ function mapRow(r) {
     parking: (r.parking || "").trim(),
     menus: Array.isArray(r.menus) ? r.menus : [],
     photos: (r.place_photos || []).map((x) => x.image_url).filter(Boolean),
+    photoLinks: (r.place_photos || []).map((x) => x.post_url || ""),
     phone: (r.phone || "").trim(),
     nearestBus: (r.nearest_bus || "").trim(),
     localOnly: r.is_local_only === true ? true : (r.is_local_only === false ? false : null),
@@ -1014,7 +1060,7 @@ async function loadPlaces() {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/places?select=*,place_photos(image_url,post_url)&order=real_score.desc,search_index.desc`,
+      `${SUPABASE_URL}/rest/v1/places?select=*,place_photos(image_url,post_url)&is_active=eq.true&order=real_score.desc,search_index.desc`,
       { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
     );
     if (!res.ok) throw new Error("HTTP " + res.status);
@@ -1417,15 +1463,15 @@ function openSheet(p, opts) {
   closeMenu();
   $("sheet").setAttribute("aria-hidden", "false");
   const now = new Date();
-  $("sName").textContent = p.name;
+  const shownName = displayName(p.name);
+  $("sName").textContent = shownName;
+  $("sName").style.fontSize = shownName.length > 16 ? "15px" : shownName.length > 11 ? "17px" : "";
 
   const blogUrl = `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent((p.area ? p.area + " " : "") + p.name)}`;
-  const st = statusOf(p);
-  const badges = [`<span class="badge cat">${catOf(p)}</span>`];
-  if (st !== "unknown") badges.push(`<span class="badge ${STATUS_CLASS[st]}" id="statusBadge">${STATUS_LABEL[st]}</span>`);
+  const badges = [], tips = [];
   if (p.score != null) {
     badges.push(`<button type="button" class="badge hot" id="scoreBadge" aria-expanded="false" aria-controls="scoreTip" title="눌러서 설명 보기">🔥 관심도 ${p.score}점 <span class="q" aria-hidden="true">?</span></button>`);
-    badges.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 검색량·광고 비율·단골 후기·꾸준함 등을 합산해 거품을 뺀 점수예요. 매일 새벽 3시에 갱신돼요.</span>`);
+    tips.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 검색량·광고 비율·단골 후기·꾸준함 등을 합산해 거품을 뺀 점수예요. 매일 새벽 3시에 갱신돼요.</span>`);
     if (p.prevScore > 0 && p.prevScore !== p.score) {
       const up = p.score > p.prevScore;
       badges.push(`<span class="badge delta ${up ? "up" : "down"}" title="지난 갱신 대비">${up ? "▲" : "▼"} ${Math.abs(p.score - p.prevScore)}</span>`);
@@ -1433,16 +1479,16 @@ function openSheet(p, opts) {
   }
   if (p.adClean) {
     badges.push(`<button type="button" class="badge clean" id="adBadge" aria-expanded="false" aria-controls="adTip" title="눌러서 기준 보기">광고 청정</button>`);
-    badges.push(adTipHtml(p));
+    tips.push(adTipHtml(p));
   } else if (p.adRatio != null && Number(p.adRatio) >= 40) {
     badges.push(`<button type="button" class="badge warn" id="adBadge" aria-expanded="false" aria-controls="adTip" title="눌러서 기준 보기">광고 많음 주의</button>`);
-    badges.push(adTipHtml(p));
+    tips.push(adTipHtml(p));
   }
   if (p.localOnly === true) badges.push(`<span class="badge">로컬 단독</span>`);
-  else if (p.localOnly === false) badges.push(`<span class="badge">체인</span>`);
   badges.push(`<button type="button" class="badge" id="blogBadge" aria-expanded="false" aria-controls="blogTip" title="광고 뺀 최신 후기 보기">블로그 ${(p.recent7 || 0)}건 <span class="arrow" aria-hidden="true">↗</span></button>`);
-  badges.push(blogTipHtml(p, blogUrl));
+  tips.push(blogTipHtml(p, blogUrl));
   $("sBadges").innerHTML = badges.join("");
+  $("sTips").innerHTML = tips.join("");
   positionTip();
   positionBlogTip();
 
@@ -1456,13 +1502,15 @@ function openSheet(p, opts) {
   if (p.phone) { call.href = "tel:" + p.phone.replace(/[^0-9+]/g, ""); call.hidden = false; }
   else { call.removeAttribute("href"); call.hidden = true; }
 
-  const facts = [["🕒", "영업시간", p.hours || "매장 문의"], ["📅", "휴무일", p.closed || "매장 문의"], ["🚗", "주차", p.parking || "매장 문의"]];
+  const li = liveInfo(p);
+  const hoursCell = `${escapeHtml(p.hours || "매장 문의")}<span class="live-inline${li && li.cls ? " " + li.cls : ""}" id="liveInline"${li ? "" : " hidden"}>${li ? escapeHtml(li.text) : ""}</span>`;
+  const facts = [["🕒", "영업시간", hoursCell, true], ["📅", "휴무일", p.closed || "매장 문의"], ["🚗", "주차", p.parking || "매장 문의"]];
   if (p.phone) facts.push(["📞", "전화", `<a href="tel:${escapeHtml(p.phone.replace(/[^0-9+]/g, ""))}">${escapeHtml(p.phone)}</a>`]);
   if (p.nearestBus) facts.push(["🚌", "가까운 정류장", p.nearestBus]);
   if (p.priceRange) facts.push(["💸", "1인 평균", `${priceLabel(p.priceRange)} · ${won(p.priceRange)}`]);
   if (p.lastOrder) facts.push(["⏰", "라스트오더", p.lastOrder]);
-  $("facts").innerHTML = facts.map(([ico, k, v]) =>
-    `<div class="fact"><span class="ico" aria-hidden="true">${ico}</span><span class="k">${k}</span><span class="v">${v.startsWith("<a ") ? v : escapeHtml(v)}</span></div>`
+  $("facts").innerHTML = facts.map(([ico, k, v, isHtml]) =>
+    `<div class="fact"><span class="ico" aria-hidden="true">${ico}</span><span class="k">${k}</span><span class="v">${isHtml || v.startsWith("<a ") ? v : escapeHtml(v)}</span></div>`
   ).join("");
 
   const feats = p.features || [];
@@ -1505,6 +1553,14 @@ function openSheet(p, opts) {
   $("photoCount").textContent = p.photos.length ? `${p.photos.length}장` : "";
   setPhotoExpanded(false);
   $("photoNote").textContent = p.photos.length ? `사진 ${p.photos.length}장${p.photos.length > 9 ? " 중 9장 먼저" : ""} · 눌러서 크게 보기` : "사진 준비 중";
+  const photoSrc = $("photoSrc");
+  if (p.photos.length) {
+    photoSrc.hidden = false;
+    photoSrc.innerHTML = `출처: 네이버 검색 결과 · <a href="${escapeHtml(naverImageUrl(p))}" target="_blank" rel="noopener">네이버에서 사진 더 보기 ↗</a>`;
+  } else {
+    photoSrc.hidden = true;
+    photoSrc.innerHTML = "";
+  }
 
   $("visitedBtn").setAttribute("aria-pressed", String(VISITED.has(p.id)));
   $("memoBox").value = MEMOS[p.id] || "";
@@ -1537,18 +1593,30 @@ function openSheet(p, opts) {
 
 function updateLiveNote() {
   if (!SELECTED) return;
+  /* 헤더 매장명 앞 상태 배지: 두 글자 '영업' · 영업 중=초록 / 그 밖=회색 */
+  const st = statusOf(SELECTED);
+  const sb = $("sStatus");
+  if (sb) {
+    if (st === "unknown") {
+      sb.hidden = true;
+      sb.removeAttribute("title");
+    } else {
+      const label = STATUS_LABEL[st] || "영업 중";
+      sb.hidden = false;
+      sb.className = "stbadge" + (st === "open" ? "" : " off");
+      sb.textContent = "영업";
+      sb.title = label;
+      sb.setAttribute("aria-label", label);
+    }
+  }
+  /* 실시간 안내는 '매장 정보 > 영업시간' 안에 작은 배지로 표시 */
+  const el = $("liveInline");
+  if (!el) return;
   const info = liveInfo(SELECTED);
-  const el = $("liveNote");
   if (!info) { el.hidden = true; return; }
   el.hidden = false;
-  el.className = "live" + (info.cls ? " " + info.cls : "");
+  el.className = "live-inline" + (info.cls ? " " + info.cls : "");
   el.textContent = info.text;
-  const badge = $("statusBadge");
-  if (badge) {
-    const st = statusOf(SELECTED);
-    badge.className = `badge ${STATUS_CLASS[st]}`;
-    badge.textContent = STATUS_LABEL[st];
-  }
 }
 
 /* 시트 2단 높이 — 닫힘 0 / 기본 68% / 전체 92% */
@@ -1606,7 +1674,7 @@ function blogTipHtml(p, blogUrl) {
   const inner = blogs.length
     ? `<ul>${blogs.map((b) => `<li><a href="${escapeHtml(b.link)}" target="_blank" rel="noopener">${escapeHtml(b.title || "블로그 후기")}<span class="bdate">${escapeHtml(b.date || "")}</span></a></li>`).join("")}</ul>`
     : `<p class="none">최근 후기 목록이 아직 없어요.</p>`;
-  return `<span class="tip blogtip" id="blogTip" role="tooltip" hidden>${inner}<a class="more-link" href="${blogUrl}" target="_blank" rel="noopener">네이버 블로그에서 더 보기</a></span>`;
+  return `<span class="tip blogtip" id="blogTip" role="tooltip" hidden><p class="src-line">출처: 네이버 검색 결과 (각 제목을 누르면 원문 글로 이동)</p>${inner}<a class="more-link" href="${blogUrl}" target="_blank" rel="noopener">네이버 검색 결과에서 더 보기 ↗</a></span>`;
 }
 function positionBlogTip() {
   const tip = $("blogTip"), btn = $("blogBadge"), box = $("sBadges");
@@ -1660,11 +1728,14 @@ function toggleBlogTip() {
 
 /* ===== 10. 사진 라이트박스 ===== */
 let lbIndex = 0, lbPhotos = [];
+function naverImageUrl(p) {
+  return `https://search.naver.com/search.naver?where=image&query=${encodeURIComponent((p.area ? p.area + " " : "") + p.name)}`;
+}
 function openLightbox(i) {
   if (!SELECTED) return;
   lbPhotos = SELECTED.photos || [];
   if (!lbPhotos.length) return;
-  $("lbName").textContent = SELECTED.name;
+  $("lbName").textContent = displayName(SELECTED.name);
   $("lb").classList.add("open");
   showPhoto(i);
 }
@@ -1689,6 +1760,12 @@ function showPhoto(i) {
   $("lbCount").textContent = `${lbIndex + 1} / ${lbPhotos.length}`;
   $("lbPrev").disabled = lbPhotos.length < 2;
   $("lbNext").disabled = lbPhotos.length < 2;
+  const link = ((SELECTED && SELECTED.photoLinks) || [])[lbIndex];
+  const srcEl = $("lbSrc");
+  if (srcEl) {
+    srcEl.hidden = false;
+    srcEl.innerHTML = `출처: 네이버 검색 결과 · <a href="${escapeHtml(link || naverImageUrl(SELECTED || {}))}" target="_blank" rel="noopener">${link ? "원문 글 보기" : "네이버에서 보기"} ↗</a>`;
+  }
 }
 function closeLightbox() { $("lb").classList.remove("open"); $("lbImg").removeAttribute("src"); }
 

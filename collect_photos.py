@@ -6,13 +6,19 @@ Supabase place_photos 테이블에 저장합니다. (이미지 파일 자체는 
 보도·시상식·인물·행사·광고·로고·지도 이미지를 걸러내고
 매장명과 음식·매장 키워드가 들어간 사진을 우선해 9장을 채웁니다.
 
+검색 결과는 서버에 임시 보관만 한다(NAVER API HUB 이용약관: 최대 21일).
+  - 실행할 때마다 그 매장의 기존 사진 행을 지우고 최신 검색 결과로 바꾼다.
+  - fetched_at 이 21일을 넘긴 행은 실행 끝에 함께 지운다.
+  - 사진마다 원문 글 주소(post_url)를 저장해 화면에서 "출처: 네이버 검색 결과" 링크로 쓴다.
+
 필요한 환경변수: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_KEY
 선택 환경변수:
-  PLACE_IDS=11,12   특정 식당만 처리
+  PLACE_IDS=11,12   특정 식당만 처리 (지정하면 is_active 여부와 상관없이 처리)
   DRY_RUN=1         DB에 쓰지 않고 후보만 출력
   PHOTOS_DEBUG=1    제외된 후보와 이유까지 출력
 """
 import os, sys, json, time, re, html, urllib.request, urllib.parse
+from datetime import datetime, timedelta, timezone
 
 NAVER_ID = os.environ.get("NAVER_CLIENT_ID")
 NAVER_SECRET = os.environ.get("NAVER_CLIENT_SECRET")
@@ -270,11 +276,24 @@ def collect(name, area):
     return candidates
 
 
+def prune_old_cache():
+    """21일이 지난 사진 캐시 행을 지운다(약관상 임시 보관 한도)."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=21)).isoformat()
+    try:
+        request(f"{SB_URL}/rest/v1/place_photos?fetched_at=lt.{cutoff}",
+                sb_headers({"Prefer": "return=minimal"}), method="DELETE")
+        print(f"21일 지난 사진 캐시 정리 완료 (기준 {cutoff[:10]})")
+    except Exception as e:
+        print(f"  ! 오래된 사진 정리 실패: {e}")
+
+
 def main():
     only = {int(x) for x in os.environ.get("PLACE_IDS", "").replace(" ", "").split(",") if x}
-    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area&order=id", sb_headers())
+    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area,is_active&order=id", sb_headers())
     if only:
         places = [p for p in places if p["id"] in only]
+    else:
+        places = [p for p in places if p.get("is_active", True)]
     print(f"식당 {len(places)}곳 사진 수집 시작{' (DRY RUN)' if DRY_RUN else ''}")
     for p in places:
         name = p["name"].replace("(샘플)", "").strip()
@@ -291,15 +310,19 @@ def main():
                     print(f"      [{c['score']:>2}] {c['title'][:70]} | {c['host']}")
             if DRY_RUN:
                 continue
-            # 기존 사진을 지우고 새로 저장
+            # 기존 사진을 지우고 최신 검색 결과로 교체 (post_url = 원문 글 주소)
             request(f'{SB_URL}/rest/v1/place_photos?place_id=eq.{p["id"]}',
                     sb_headers({"Prefer": "return=minimal"}), method="DELETE")
             request(f"{SB_URL}/rest/v1/place_photos",
                     sb_headers({"Prefer": "return=minimal"}), method="POST",
-                    body=[{"place_id": p["id"], "image_url": c["thumbnail"] or c["link"]} for c in picked])
+                    body=[{"place_id": p["id"], "image_url": c["thumbnail"] or c["link"],
+                           "post_url": c["link"],
+                           "fetched_at": datetime.now(timezone.utc).isoformat()} for c in picked])
         except Exception as e:
             print(f"  ✗ {area} {name}: {e}")
         time.sleep(0.2)
+    if not DRY_RUN:
+        prune_old_cache()
 
 
 if __name__ == "__main__":
