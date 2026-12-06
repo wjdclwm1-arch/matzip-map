@@ -65,7 +65,7 @@
   button { font-family: inherit; }
 
   /* ===== 상단 바 ===== */
-  .topwrap { position: absolute; z-index: 20; top: 0; left: 0; right: 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none; }
+  .topwrap { position: absolute; z-index: 20; top: 0; left: 0; right: 0; max-width: 640px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none; }
   .topbar { display: flex; align-items: center; gap: 6px; background: var(--bg); border-radius: 999px; padding: 7px 8px 7px 14px; box-shadow: var(--shadow); pointer-events: auto; min-height: 48px; }
   .brand { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0; border: 0; background: none; color: var(--ink); cursor: text; padding: 1px 0; text-align: left; }
   .brand b { font-size: 15px; letter-spacing: -.02em; line-height: 1.25; }
@@ -178,9 +178,10 @@
 
   /* ===== 목록 뷰 ===== */
   .listview {
-    position: absolute; z-index: 15; left: 0; right: 0; bottom: 0;
+    position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto;
     top: calc(64px + env(safe-area-inset-top, 0px));
     background: var(--bg); display: none; flex-direction: column;
+    box-shadow: 0 0 0 1px var(--line);
   }
   .listview.show { display: flex; }
   .lv-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 14px 10px; border-bottom: 1px solid var(--line); }
@@ -522,7 +523,7 @@
   </div>
 </div>
 
-<section class="sheet" id="sheet" role="dialog" aria-label="매장 상세" aria-modal="false">
+<section class="sheet" id="sheet" role="dialog" aria-label="매장 상세" aria-modal="false" aria-hidden="true">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="시트 높이 조절 · 눌러서 펼치기"><i></i></div>
   <header>
     <div class="head-top">
@@ -1038,6 +1039,7 @@ function activeLabels() {
   Object.keys(FLAG_LABEL).forEach((k) => { if (F[k]) arr.push(FLAG_LABEL[k]); });
   if (RADIUS) arr.push(RADIUS === 500 ? "500m" : "1km");
   if (Q) arr.push(`"${Q}"`);
+  if (SHARED_IDS) arr.push(`공유받은 ${SHARED_IDS.length}곳`);
   return arr;
 }
 function updateFilterDot() {
@@ -1346,6 +1348,7 @@ function toggleSaved(p) {
 function openSheet(p, opts) {
   SELECTED = p;
   closeMenu();
+  $("sheet").setAttribute("aria-hidden", "false");
   const now = new Date();
   $("sName").textContent = p.name;
 
@@ -1512,6 +1515,7 @@ function closeSheet() {
   setStage("closed");
   SELECTED = null;
   $("sheet").setAttribute("aria-modal", "false");
+  $("sheet").setAttribute("aria-hidden", "true");
   overlayCache.forEach((o) => o.el && o.el.classList.remove("active"));
   try {
     const url = new URL(location.href);
@@ -2123,7 +2127,7 @@ function init() {
     sheet.classList.remove("dragging");
     if (moved < 8) { setStage(stage === "full" ? "peek" : "full"); return; }
     if (stage === "peek") {
-      if (t > m.peek + 110) { setStage("closed"); SELECTED = null; }
+      if (t > m.peek + 110) closeSheet();
       else if (t < m.peek - 40) setStage("full");
       else setStage("peek");
     } else if (stage === "full") {
@@ -2239,7 +2243,11 @@ function init() {
   $("mpSettings").addEventListener("click", () => { closeMenu(); renderHidden(); openModal("settingsModal"); });
   $("lvShare").addEventListener("click", (e) => { e.stopPropagation(); shareSaved(); });
   $("shareSaveAll").addEventListener("click", saveAllShared);
-  $("shareClose").addEventListener("click", () => { SHARED_IDS = null; $("shareBanner").hidden = true; applyFilter({ silent: true }); });
+  $("shareClose").addEventListener("click", () => {
+    SHARED_IDS = null; $("shareBanner").hidden = true;
+    try { const u = new URL(location.href); u.searchParams.delete("saved"); history.replaceState(null, "", u); } catch (e) { /* 무시 */ }
+    applyFilter({ silent: true });
+  });
 
   /* 비교/내보내기/제보/길찾기 */
   $("cmpOpen").addEventListener("click", openCompare);
