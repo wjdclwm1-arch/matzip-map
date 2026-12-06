@@ -1,14 +1,26 @@
 """
-네이버 블로그 검색 API(NAVER API HUB)로 식당별 '최근 7일 게시물 수'와 '누적 게시물 수'를 모아
-Supabase places 테이블에 저장합니다. (표준 라이브러리만 사용, 설치할 것 없음)
+네이버 블로그 검색 API(NAVER API HUB)로 식당별 블로그 반응을 모아
+'거품 뺀 실속 관심도'의 근거 지표를 Supabase places 테이블에 저장합니다.
+(표준 라이브러리만 사용)
+
+계산해서 저장하는 값
+  posts_total  : "지역+매장명" 블로그 누적 글 수
+  recent_7d    : 최근 7일, 매장과 관련 있고 광고 문구가 없는 글 수
+  ad_ratio     : 최근 표본 중 협찬·체험단 등 광고성 글 비율(%)
+  is_ad_clean  : 광고 비율 5% 미만 + 표본 10건 이상이면 true ('광고 청정')
+  score_parts  : 점수 계산에 쓰는 세부 지표(JSON) - 만족/불만/판박이/90일 활성도 등
+
+점수(real_score) 최종 계산은 collect_search_trend.py 가 담당합니다.
+(검색 트렌드 + 위 지표를 합산)
 
 필요한 환경변수:
-  NAVER_CLIENT_ID, NAVER_CLIENT_SECRET   NAVER API HUB(NCP)에서 발급한 Client ID / Secret
+  NAVER_CLIENT_ID, NAVER_CLIENT_SECRET   NAVER API HUB(NCP) Client ID / Secret
   SUPABASE_URL                           https://xxxx.supabase.co
-  SUPABASE_SERVICE_KEY                   service_role 키 (비밀! 코드/채팅/HTML에 넣지 마세요)
+  SUPABASE_SERVICE_KEY                   service_role 키 (비밀)
 """
-import os, sys, json, time, re, urllib.request, urllib.parse
+import os, sys, json, time, re, math, html, urllib.request, urllib.parse
 from datetime import datetime, timedelta, timezone
+from collections import Counter
 
 NAVER_ID = os.environ.get("NAVER_CLIENT_ID")
 NAVER_SECRET = os.environ.get("NAVER_CLIENT_SECRET")
@@ -19,15 +31,27 @@ if not all([NAVER_ID, NAVER_SECRET, SB_URL, SB_KEY]):
     sys.exit("환경변수 4개(NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_KEY)를 먼저 설정하세요.")
 
 KST = timezone(timedelta(hours=9))
-cutoff = (datetime.now(KST) - timedelta(days=7)).strftime("%Y%m%d")
-# 제목/요약에 이런 말이 들어간 글은 광고성으로 보고 최근 7일 건수에서 제외 (요약만 보므로 완벽하진 않음)
-AD_PATTERN = re.compile(r"협찬|광고|체험단|원고료|제공받|소정의|지원받|서포터즈")
+TODAY = datetime.now(KST).date()
+D7 = (TODAY - timedelta(days=6)).strftime("%Y%m%d")    # 최근 7일(오늘 포함)
+D90 = TODAY - timedelta(days=89)                       # 최근 90일
+
+MAX_PAGES = 2          # 검색어당 최신 200건까지 훑음 (호출 2회)
+SAMPLE_CAP = 100       # 광고·만족·판박이 비율은 최근 관련 글 100건으로 계산
+
+# 1) 광고성 문구
+AD_RE = re.compile(r"협찬|체험단|원고료|제공받|소정의|서포터즈|지원받")
+# 2) 만족 / 불만
+SAT_RE = re.compile(r"재방문|또간집|또 간집|단골|현지인|내돈내산|인생맛집")
+COMP_RE = re.compile(r"실망|불친절|돈아깝|돈 아깝|다시는|별로|위생")
+# 관련 없는 목록·보도·집계 글 (표본 오염 제거)
+NOISE_RE = re.compile(r"신규\s*음식점|보도자료|리스트|총정리|\d+\s*곳|모음|TOP\s*\d|BEST\s*\d|추천\s*모음|은빛유니콘")
+BRANCH_RE = re.compile(r"([가-힣]{2,5}점)")
 
 
 def request(url, headers, method="GET", body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=20) as res:
+    with urllib.request.urlopen(req, timeout=25) as res:
         raw = res.read()
         return json.loads(raw) if raw else None
 
@@ -38,50 +62,224 @@ def sb_headers(extra=None):
     return h
 
 
-def naver_blog(query, max_pages=5):
-    """최신순으로 100건씩 최대 max_pages장을 넘기며 (누적 총계, 최근 7일 건수)를 반환. 최대 500건까지 셈."""
-    total, recent = 0, 0
+def strip_tags(s):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", s or ""))).strip()
+
+
+def norm(s):
+    return re.sub(r"[^0-9A-Za-z가-힣]", "", strip_tags(s))
+
+
+def core_of(name):
+    return (name or "").replace("(샘플)", "").strip().split()[0]
+
+
+def branch_of(name):
+    m = re.search(r"([가-힣]{2,5}점)$", (name or "").strip())
+    return m.group(1) if m else ""
+
+
+def date_of(s):
+    try:
+        return datetime.strptime(s or "", "%Y%m%d").date()
+    except Exception:
+        return None
+
+
+def naver_blog(query, max_pages=MAX_PAGES):
+    """최신순으로 훑어 (전체 글 수, 글 목록) 을 반환. 90일보다 오래된 글에 닿으면 중단."""
+    total, items = 0, []
     for page in range(max_pages):
         qs = urllib.parse.urlencode({"query": query, "display": 100, "sort": "date", "start": page * 100 + 1})
         data = request(
             f"https://naverapihub.apigw.ntruss.com/search/v1/blog?{qs}",
             {"X-NCP-APIGW-API-KEY-ID": NAVER_ID, "X-NCP-APIGW-API-KEY": NAVER_SECRET},
         )
-        total = data.get("total", 0)
-        items = data.get("items", [])
-        recent += sum(
-            1 for it in items
-            if it.get("postdate", "0") >= cutoff
-            and not AD_PATTERN.search(it.get("title", "") + " " + it.get("description", ""))
-        )
-        # 마지막 글이 이미 7일보다 오래됐거나 더 가져올 글이 없으면 중단
-        if len(items) < 100 or items[-1].get("postdate", "0") < cutoff:
+        total = max(total, data.get("total", 0))
+        batch = data.get("items", [])
+        items += batch
+        if len(batch) < 100:
             break
+        oldest = date_of(batch[-1].get("postdate", "0"))
+        if oldest and oldest < D90 - timedelta(days=31):
+            break          # 90일 지표에 더 필요 없는 구간까지 내려감
         time.sleep(0.1)
-    return total, recent
+    seen, uniq = set(), []
+    for it in items:
+        link = it.get("link")
+        if link in seen:
+            continue
+        seen.add(link)
+        uniq.append(it)
+    return total, uniq
+
+
+def is_relevant(name, it):
+    """매장명(핵심어)과 '원주'가 함께 나오고, 다른 지점·목록/보도 글이 아니면 관련 글."""
+    txt = strip_tags(it.get("title", "")) + " " + strip_tags(it.get("description", ""))
+    ntxt = norm(txt)
+    core = core_of(name)
+    key = core if len(core) <= 5 else core[:5]
+    if key not in ntxt or "원주" not in ntxt:
+        return False
+    if NOISE_RE.search(txt):
+        return False
+    found = set(BRANCH_RE.findall(strip_tags(it.get("title", ""))))
+    br = branch_of(name)
+    if br:
+        stem = br[:-1]
+        if found and not any(stem in f for f in found):
+            return False
+    elif found:
+        return False
+    return True
+
+
+def clean_title(name, title):
+    """판박이 제목 비교용: 매장명·지역명을 빼고 글자만 남긴다."""
+    t = strip_tags(title)
+    for w in [name.replace(" ", ""), *name.split(), "원주"]:
+        if len(w) > 1:
+            t = t.replace(w, "")
+    return re.sub(r"[^0-9A-Za-z가-힣]", "", t)
+
+
+def pattern_ratio(name, sample):
+    """비슷한 제목(앞 10자 동일 3건 이상 / 유사도 0.55 이상 3건 이상)에 묶인 글 비율(%)."""
+    ct = [clean_title(name, it.get("title", "")) for it in sample]
+    ct = [c for c in ct if len(c) >= 10]
+    if len(ct) < 3:
+        return 0.0
+
+    def jac(a, b):
+        A = {a[i:i + 2] for i in range(len(a) - 1)}
+        B = {b[i:i + 2] for i in range(len(b) - 1)}
+        return len(A & B) / max(1, len(A | B))
+
+    parent = list(range(len(ct)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for i in range(len(ct)):
+        for j in range(i + 1, len(ct)):
+            if abs(len(ct[i]) - len(ct[j])) > len(ct[i]) * 0.6 + 8:
+                continue
+            if jac(ct[i], ct[j]) >= 0.55:
+                parent[find(i)] = find(j)
+    clusters = Counter(find(i) for i in range(len(ct)))
+    grouped = sum(v for v in clusters.values() if v >= 3)
+    prefixes = Counter(t[:10] for t in ct)
+    pref = sum(v for v in prefixes.values() if v >= 3)
+    return max(grouped, pref) / len(sample) * 100
+
+
+def blog_metrics(name, items, scanned):
+    rel = [it for it in items if is_relevant(name, it)]
+    rel.sort(key=lambda it: it.get("postdate", "0"), reverse=True)
+    sample = rel[:SAMPLE_CAP]
+    n = len(sample)
+    texts = [strip_tags(it.get("title", "")) + " " + strip_tags(it.get("description", "")) for it in sample]
+    ad = sum(1 for t in texts if AD_RE.search(t))
+    sat = sum(1 for t in texts if SAT_RE.search(t))
+    comp = sum(1 for t in texts if COMP_RE.search(t))
+    r7 = sum(1 for it in rel if (it.get("postdate", "0") >= D7))
+    r7_clean = sum(1 for it in sample
+                   if it.get("postdate", "0") >= D7 and not AD_RE.search(strip_tags(it.get("title", "")) + " " + strip_tags(it.get("description", ""))))
+    n90 = sum(1 for it in rel if (date_of(it.get("postdate", "")) or TODAY) >= D90)
+    ad_pct = ad / n * 100 if n else 0.0
+
+    # 광고 글을 뺀 실제 후기 최신 5개 (새 API 호출 없이 이미 받은 결과에서)
+    core = core_of(name)
+    key = core if len(core) <= 5 else core[:5]
+    recent_blogs, seen_titles = [], set()
+    for it in rel:
+        full = strip_tags(it.get("title", "")).strip()
+        full = re.sub(r"\s*\.{2,}\s*$", "", full).strip()   # 네이버 제목 끝의 '....' 정리
+        if not full or full in seen_titles:
+            continue
+        if key not in norm(full):            # 제목에 매장 이름이 있어야 진짜 후기로 본다
+            continue
+        if AD_RE.search(full + " " + strip_tags(it.get("description", ""))):
+            continue
+        seen_titles.add(full)
+        d = it.get("postdate", "")
+        recent_blogs.append({
+            "title": full,
+            "link": it.get("link", ""),
+            "date": f"{d[:4]}-{d[4:6]}-{d[6:8]}" if len(d) == 8 else d,
+        })
+        if len(recent_blogs) >= 5:
+            break
+
+    return {
+        "sample": n,
+        "scanned": scanned,
+        "rel": len(rel),
+        "focus": round(len(rel) / scanned * 100, 1) if scanned else 0.0,
+        "recent7": r7_clean,
+        "n90": n90,
+        "ad_pct": round(ad_pct, 1),
+        "sat_pct": round(sat / n * 100, 1) if n else 0.0,
+        "comp_pct": round(comp / n * 100, 1) if n else 0.0,
+        "pattern_pct": round(pattern_ratio(name, sample), 1),
+        "is_clean": bool(n >= 10 and ad_pct < 5),
+        "recent_blogs": recent_blogs,
+    }
 
 
 def main():
-    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area", sb_headers())
-    print(f"식당 {len(places)}곳 수집 시작 (기준일 {cutoff} 이후 = 최근 7일)")
+    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area,search_keywords", sb_headers())
+    print(f"식당 {len(places)}곳 수집 시작 (최근 7일 기준 {D7} 이후, 90일 {D90})")
     ok = 0
     for p in places:
         name = p["name"].replace("(샘플)", "").strip()
-        query = f'{p.get("area") or ""} {name}'.strip()
+        area = (p.get("area") or "원주").strip()
+        queries = [f"{area} {name}"]
+        core = core_of(name)
+        if core and core != name:
+            queries.append(f"{area} {core}")      # 지점명까지 붙이면 결과가 메마르는 가게 보완
         try:
-            total, recent = naver_blog(query)
+            total, items = 0, []
+            for qi, q in enumerate(queries):
+                t, got = naver_blog(q)
+                if qi == 0:
+                    total = t          # 누적 글 수는 '지역+매장명' 검색 기준(체인 전국 검색량 제외)
+                items += got
+                time.sleep(0.15)
+            seen, uniq = set(), []
+            for it in items:
+                if it.get("link") in seen:
+                    continue
+                seen.add(it.get("link"))
+                uniq.append(it)
+            m = blog_metrics(name, uniq, len(uniq))
+            recent_blogs = m.pop("recent_blogs", [])
+
             request(
                 f'{SB_URL}/rest/v1/places?id=eq.{p["id"]}',
                 sb_headers({"Prefer": "return=minimal"}),
                 method="PATCH",
-                body={"posts_total": total, "recent_7d": recent,
-                      "updated_at": datetime.now(timezone.utc).isoformat()},
+                body={
+                    "posts_total": total,
+                    "recent_7d": m["recent7"],
+                    "ad_ratio": m["ad_pct"],
+                    "is_ad_clean": m["is_clean"],
+                    "score_parts": m,
+                    "recent_blogs": recent_blogs,
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                },
             )
             ok += 1
-            print(f"  ✓ {query}: 누적 {total:,} / 최근7일 {recent}")
+            print(f"  ✓ {area} {name}: 누적 {total:,} / 최근7일 {m['recent7']} / 90일 {m['n90']} / "
+                  f"광고 {m['ad_pct']}% / 만족 {m['sat_pct']}% / 불만 {m['comp_pct']}% / "
+                  f"판박이 {m['pattern_pct']}% / 표본 {m['sample']}건")
         except Exception as e:
-            print(f"  ✗ {query}: {e}")
-        time.sleep(0.2)  # 호출 간격
+            print(f"  ✗ {area} {name}: {e}")
+        time.sleep(0.2)
     print(f"완료: {ok}/{len(places)}곳 업데이트")
 
 
