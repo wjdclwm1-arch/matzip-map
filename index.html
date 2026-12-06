@@ -1639,9 +1639,9 @@ function openSheet(p, opts) {
   positionBlogTip();
 
   $("sAddr").textContent = p.address || "주소 정보 없음";
-  const summaryBits = [p.oneLiner, [shortHours(p.hours), shortClosed(p.closed), shortParking(p.parking)].filter(Boolean).join(" · ")].filter(Boolean);
-  $("sSummary").textContent = summaryBits.join(" — ");
-  $("sSummary").title = `영업 ${p.hours || "문의"}\n휴무 ${p.closed || "문의"}\n주차 ${p.parking || "문의"}`;
+  /* 한 줄 장점만 (영업시간·휴무·주차는 아래 '매장 정보'에 있으므로 중복 표기하지 않음) */
+  $("sSummary").textContent = p.oneLiner || "";
+  $("sSummary").hidden = !p.oneLiner;
   updateSaveBtn(p);
 
   const call = $("callBtn");
