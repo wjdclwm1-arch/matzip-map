@@ -168,6 +168,13 @@
     border-radius: 50%; background: var(--pin, #f43f5e);
     border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.32); box-sizing: border-box;
   }
+  .pin .pstars {
+    position: absolute; left: 50%; top: -11px; transform: translateX(-50%);
+    display: flex; gap: 1px; align-items: center; justify-content: center;
+  }
+  .pin .pstars svg { width: 9px; height: 9px; fill: #f59e0b; stroke: #fff; stroke-width: 1.1; stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(0,0,0,.22)); }
+  .pin.dim .pstars { opacity: .6; }
+  body.zoom-far .pin .pstars svg { width: 8px; height: 8px; }
   .pin .pname {
     position: absolute; left: calc(100% + 4px); top: calc(var(--pw, 30px) / 2);
     transform: translateY(-50%); white-space: nowrap;
@@ -1323,12 +1330,28 @@ function pinCat(p) {
   return "food";
 }
 
+/* 점수 순위로 별 1~3개: 1~4위 3개 · 5~10위 2개 · 11~20위 1개 */
+const STAR_RANK = new Map();
+function computeStarRanks() {
+  STAR_RANK.clear();
+  const ranked = PLACES.filter((p) => p.score > 0).sort((a, b) => b.score - a.score);
+  ranked.forEach((p, i) => {
+    const n = i < 4 ? 3 : i < 10 ? 2 : i < 20 ? 1 : 0;
+    if (n) STAR_RANK.set(p.id, n);
+  });
+}
+const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.9 5.9 6.4.9-4.7 4.6 1.2 6.4L12 17.5l-5.8 3.1 1.2-6.4L2.7 9.6l6.4-.9z"/></svg>';
+function starHtml(p) {
+  const n = STAR_RANK.get(p.id) || 0;
+  return n ? `<span class="pstars" aria-hidden="true">${STAR_SVG.repeat(n)}</span>` : "";
+}
+
 function buildPin(p) {
   const el = document.createElement("div");
   const cat = pinCat(p);
   el.className = `pin cat-${cat} t${tierOf(p.score || 0)}`;
   el.style.setProperty("--pw", (28 + Math.min(100, p.score || 0) / 20).toFixed(0) + "px");
-  el.innerHTML = `<span class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${PIN_ICONS[cat]}</svg></span><span class="pdot"></span><span class="pname"></span>`;
+  el.innerHTML = `${starHtml(p)}<span class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${PIN_ICONS[cat]}</svg></span><span class="pdot"></span><span class="pname"></span>`;
   el.querySelector(".pname").textContent = pinName(p.name);
   el.title = p.name;
   el.addEventListener("click", (e) => {
@@ -2229,6 +2252,7 @@ function init() {
   map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(37.3422, 127.9202), level: 6 });
 
   renderChipCounts();
+  computeStarRanks();
   PLACES.forEach((p) => buildPin(p));
 
   document.querySelectorAll("[data-cat]").forEach((btn) => {
