@@ -268,7 +268,8 @@ def main():
                     "recent_7d": m["recent7"],
                     "ad_ratio": m["ad_pct"],
                     "is_ad_clean": m["is_clean"],
-                    "score_parts": m,
+                    # 광고 비율 40% 이상이면 화면에서 '광고 많음 주의' 배지로 표시한다
+                    "score_parts": {**m, "ad_warning": m["ad_pct"] >= 40},
                     "recent_blogs": recent_blogs,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 },
@@ -277,6 +278,8 @@ def main():
             print(f"  ✓ {area} {name}: 누적 {total:,} / 최근7일 {m['recent7']} / 90일 {m['n90']} / "
                   f"광고 {m['ad_pct']}% / 만족 {m['sat_pct']}% / 불만 {m['comp_pct']}% / "
                   f"판박이 {m['pattern_pct']}% / 표본 {m['sample']}건")
+            if m["ad_pct"] >= 40:
+                print(f"    ⚠ 광고 많음 주의 ({m['ad_pct']}%)")
         except Exception as e:
             print(f"  ✗ {area} {name}: {e}")
         time.sleep(0.2)
