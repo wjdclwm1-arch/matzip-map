@@ -160,6 +160,8 @@
   .pin.t2 { --pin: #e11d48; }
   .pin.t3 { --pin: #f97316; }
   .pin.t4 { --pin: #6b7280; }
+  .mchip.zero { opacity: .5; }
+  .mp-hint { font-size: 11px; color: var(--sub); margin: 6px 2px 0; }
   .pin.dim { opacity: .8; filter: grayscale(.55); }
   .pin.active .tag { background: var(--ink); color: var(--bg); }
   .pin.active .tail { border-top-color: var(--ink); }
@@ -456,13 +458,36 @@
     </div>
 
     <div class="mp-sec">
+      <h3>음식 종류</h3>
+      <div class="mp-wrap" id="mpCuisine">
+        <button class="mchip" data-cuisine="전체" aria-pressed="true">전체</button>
+        <button class="mchip" data-cuisine="한식" aria-pressed="false">한식 <span class="n" data-nc="한식">0</span></button>
+        <button class="mchip" data-cuisine="고기·구이" aria-pressed="false">고기·구이 <span class="n" data-nc="고기·구이">0</span></button>
+        <button class="mchip" data-cuisine="탕·찌개·국밥" aria-pressed="false">탕·찌개·국밥 <span class="n" data-nc="탕·찌개·국밥">0</span></button>
+        <button class="mchip" data-cuisine="양식·파스타" aria-pressed="false">양식·파스타 <span class="n" data-nc="양식·파스타">0</span></button>
+        <button class="mchip" data-cuisine="일식·중식" aria-pressed="false">일식·중식 <span class="n" data-nc="일식·중식">0</span></button>
+        <button class="mchip" data-cuisine="분식" aria-pressed="false">분식 <span class="n" data-nc="분식">0</span></button>
+        <button class="mchip" data-cuisine="빵·디저트" aria-pressed="false">빵·디저트 <span class="n" data-nc="빵·디저트">0</span></button>
+      </div>
+    </div>
+
+    <div class="mp-sec">
+      <h3>상황 <span style="font-weight:400;color:var(--sub);font-size:11px">· 여러 개 선택 가능</span></h3>
+      <div class="mp-wrap" id="mpSit">
+        <button class="mchip" data-sit="혼밥" aria-pressed="false">혼밥 <span class="n" data-ns="혼밥">0</span></button>
+        <button class="mchip" data-sit="데이트·분위기" aria-pressed="false">데이트·분위기 <span class="n" data-ns="데이트·분위기">0</span></button>
+        <button class="mchip" data-sit="가족 외식" aria-pressed="false">가족 외식 <span class="n" data-ns="가족 외식">0</span></button>
+        <button class="mchip" data-sit="회식·단체" aria-pressed="false">회식·단체 <span class="n" data-ns="회식·단체">0</span></button>
+        <button class="mchip" data-sit="아이 동반" aria-pressed="false">아이 동반 <span class="n" data-ns="아이 동반">0</span></button>
+      </div>
+    </div>
+
+    <div class="mp-sec">
       <h3>빠른 조건</h3>
       <div class="mp-wrap">
         <button class="mchip" id="mpOpen" aria-pressed="false">영업중만</button>
         <button class="mchip" data-flag="freeParking" aria-pressed="false">주차무료</button>
         <button class="mchip" data-flag="togo" aria-pressed="false">포장·배달</button>
-        <button class="mchip" data-flag="solo" aria-pressed="false">혼밥</button>
-        <button class="mchip" data-flag="group" aria-pressed="false">단체·가족</button>
         <button class="mchip" data-flag="localOnly" aria-pressed="false">로컬단독</button>
         <button class="mchip" data-flag="adClean" aria-pressed="false">광고청정</button>
         <button class="mchip" data-flag="hideVisited" aria-pressed="false">가본곳 제외</button>
@@ -643,8 +668,6 @@
         <div class="frow" data-group="flags">
           <button class="fchip" data-flag="freeParking" aria-pressed="false">주차무료만</button>
           <button class="fchip" data-flag="togo" aria-pressed="false">포장·배달</button>
-          <button class="fchip" data-flag="solo" aria-pressed="false">혼밥</button>
-          <button class="fchip" data-flag="group" aria-pressed="false">단체·가족</button>
           <button class="fchip" data-flag="localOnly" aria-pressed="false">로컬 단독</button>
           <button class="fchip" data-flag="adClean" aria-pressed="false">광고 청정만</button>
           <button class="fchip" data-flag="hideVisited" aria-pressed="false">가본 곳 제외</button>
@@ -791,6 +814,16 @@ let RADIUS = 0;
 let COMPARE = [];
 let FOLDER_FILTER = "전체";
 let SHARED_IDS = null;
+let CUISINE = "전체";
+const SIT = new Set();
+const CUISINES = ["한식", "고기·구이", "탕·찌개·국밥", "양식·파스타", "일식·중식", "분식", "빵·디저트"];
+const SIT_DEF = {
+  "혼밥": /혼밥/,
+  "데이트·분위기": /데이트|분위기/,
+  "가족 외식": /가족|룸/,
+  "회식·단체": /단체|회식|룸/,
+  "아이 동반": /유아|아이|키즈/
+};
 const F = { budget: "전체", freeParking: false, togo: false, solo: false, group: false, localOnly: false, adClean: false, hideVisited: false };
 
 const $ = (id) => document.getElementById(id);
@@ -952,6 +985,8 @@ function mapRow(r) {
     area: (r.area || "").trim(),
     address: r.address,
     category: (r.category || "음식점").trim(),
+    cuisine: (r.cuisine || "").trim(),
+    situations: Array.isArray(r.situations) ? r.situations : [],
     hours: (r.hours || "").trim(),
     closed: (r.closed_days || "").trim(),
     parking: (r.parking || "").trim(),
@@ -996,11 +1031,15 @@ async function loadPlaces() {
 const catOf = (p) => p.category || "음식점";
 const isSaved = (p) => SAVED.has(p.id);
 const hasFeat = (p, re) => (p.features || []).some((f) => re.test(f));
+// 상황: situations 컬럼에 직접 적은 값 또는 features 태그(혼밥/단체/룸/유아 등)에서 인식
+const hasSit = (p, k) => (p.situations || []).includes(k) || (SIT_DEF[k] ? hasFeat(p, SIT_DEF[k]) : false);
 
 function passFilters(p) {
   if (HIDDEN.has(p.id)) return false;
   if (SHARED_IDS && !SHARED_IDS.includes(p.id)) return false;
   if (CURRENT_CAT !== "전체" && catOf(p) !== CURRENT_CAT) return false;
+  if (CUISINE !== "전체" && p.cuisine !== CUISINE) return false;
+  if (SIT.size && ![...SIT].some((k) => hasSit(p, k))) return false;
   if (SAVED_ONLY) {
     if (!isSaved(p)) return false;
     if (FOLDER_FILTER !== "전체" && (FOLDERS_MAP[p.id] || "기본") !== FOLDER_FILTER) return false;
@@ -1032,12 +1071,16 @@ function activeFilterCount() {
   if (F.budget !== "전체") n++;
   ["freeParking", "togo", "solo", "group", "localOnly", "adClean", "hideVisited"].forEach((k) => { if (F[k]) n++; });
   if (RADIUS) n++;
+  if (CUISINE !== "전체") n++;
+  if (SIT.size) n++;
   return n;
 }
 const FLAG_LABEL = { freeParking: "주차무료", togo: "포장·배달", solo: "혼밥", group: "단체·가족", localOnly: "로컬단독", adClean: "광고청정", hideVisited: "가본곳 제외" };
 function activeLabels() {
   const arr = [];
   if (CURRENT_CAT !== "전체") arr.push(CURRENT_CAT);
+  if (CUISINE !== "전체") arr.push(CUISINE);
+  if (SIT.size) arr.push([...SIT].join("/"));
   if (SAVED_ONLY) arr.push("내 맛도리" + (FOLDER_FILTER !== "전체" ? `·${FOLDER_FILTER}` : ""));
   if (OPEN_ONLY) arr.push("영업중");
   if (F.budget !== "전체") arr.push(F.budget === "1" ? "1만원대" : F.budget === "2" ? "2만원대" : "3만원+");
@@ -1067,6 +1110,8 @@ function updateFilterDot() {
   $("lvShare").hidden = !SAVED_ONLY;
   document.querySelectorAll("[data-flag]").forEach((b) => b.setAttribute("aria-pressed", String(!!F[b.dataset.flag])));
   document.querySelectorAll("[data-budget]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.budget === F.budget)));
+  document.querySelectorAll("[data-cuisine]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cuisine === CUISINE)));
+  document.querySelectorAll("[data-sit]").forEach((b) => b.setAttribute("aria-pressed", String(SIT.has(b.dataset.sit))));
   $("mpOpen").setAttribute("aria-pressed", String(OPEN_ONLY));
   $("mpList").setAttribute("aria-pressed", String(VIEW_LIST));
   $("mpLoc").setAttribute("aria-pressed", String(!!MY_LOC));
@@ -1081,6 +1126,16 @@ function renderChipCounts() {
     if (el) el.textContent = String(c === "전체" ? PLACES.length : PLACES.filter((p) => catOf(p) === c).length);
   });
   $("savedN").textContent = String(PLACES.filter(isSaved).length);
+  CUISINES.forEach((c) => {
+    const n = PLACES.filter((p) => p.cuisine === c).length;
+    const el = document.querySelector(`[data-nc="${c}"]`);
+    if (el) { el.textContent = String(n); el.parentElement.classList.toggle("zero", n === 0); }
+  });
+  Object.keys(SIT_DEF).forEach((k) => {
+    const n = PLACES.filter((p) => hasSit(p, k)).length;
+    const el = document.querySelector(`[data-ns="${k}"]`);
+    if (el) { el.textContent = String(n); el.parentElement.classList.toggle("zero", n === 0); }
+  });
 }
 
 function applyFilter(opts) {
@@ -1677,7 +1732,7 @@ function renderSearchDrop() {
 }
 function focusPlace(p) {
   if (!p) return;
-  CURRENT_CAT = "전체"; SAVED_ONLY = false; OPEN_ONLY = false;
+  CURRENT_CAT = "전체"; CUISINE = "전체"; SIT.clear(); SAVED_ONLY = false; OPEN_ONLY = false;
   FOLDER_FILTER = "전체";
   $("searchDrop").hidden = true;
   $("searchBox").hidden = true;
@@ -1881,7 +1936,7 @@ function showShared(ids) {
   if (!list.length) { toast("공유된 맛도리를 찾지 못했어요"); SHARED_IDS = null; return; }
   $("shareText").textContent = `친구가 공유한 맛도리 ${list.length}곳`;
   $("shareBanner").hidden = false;
-  CURRENT_CAT = "전체"; SAVED_ONLY = false; OPEN_ONLY = false; Q = ""; FOLDER_FILTER = "전체";
+  CURRENT_CAT = "전체"; CUISINE = "전체"; SIT.clear(); SAVED_ONLY = false; OPEN_ONLY = false; Q = ""; FOLDER_FILTER = "전체";
   applyFilter({ silent: true });
   if (map) {
     if (list.length === 1) { map.setLevel(4); map.panTo(new kakao.maps.LatLng(list[0].lat, list[0].lng)); }
@@ -2041,6 +2096,15 @@ function init() {
   document.querySelectorAll("[data-cat]").forEach((btn) => {
     btn.addEventListener("click", () => { CURRENT_CAT = btn.dataset.cat; applyFilter(); });
   });
+  document.querySelectorAll("[data-cuisine]").forEach((b) => b.addEventListener("click", () => {
+    CUISINE = (CUISINE === b.dataset.cuisine) ? "전체" : b.dataset.cuisine;
+    applyFilter();
+  }));
+  document.querySelectorAll("[data-sit]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.sit;
+    if (SIT.has(k)) SIT.delete(k); else SIT.add(k);
+    applyFilter();
+  }));
   $("mpSaved").addEventListener("click", () => { SAVED_ONLY = !SAVED_ONLY; FOLDER_FILTER = "전체"; applyFilter({ silent: !SAVED_ONLY }); });
   $("mpOpen").addEventListener("click", () => { OPEN_ONLY = !OPEN_ONLY; applyFilter({ silent: !OPEN_ONLY }); });
   document.querySelectorAll("[data-folder]").forEach((b) => b.addEventListener("click", () => { FOLDER_FILTER = b.dataset.folder; applyFilter({ silent: true }); }));
@@ -2219,7 +2283,7 @@ function init() {
   }));
   $("filterReset").addEventListener("click", () => {
     F.budget = "전체"; ["freeParking","togo","solo","group","localOnly","adClean","hideVisited"].forEach((k) => F[k] = false);
-    RADIUS = 0; FOLDER_FILTER = "전체"; renderFilterUI(); applyFilter({ silent: true });
+    RADIUS = 0; FOLDER_FILTER = "전체"; CUISINE = "전체"; SIT.clear(); renderFilterUI(); applyFilter({ silent: true });
   });
 
   /* 편의 도구 */
