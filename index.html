@@ -1430,7 +1430,7 @@ function makeCluster(group) {
   const best = Math.max(...group.items.map((p) => p.score || 0));
   el.className = "cluster";
   el.style.setProperty("--c", TIER_COLOR[tierOf(best)]);
-  el.innerHTML = "🔥 <span></span>";
+  el.innerHTML = "<span></span>";
   el.querySelector("span").textContent = String(group.items.length);
   el.title = group.items.map((p) => p.name).join(", ");
   el.addEventListener("click", (e) => {
