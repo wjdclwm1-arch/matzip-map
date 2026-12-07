@@ -13,6 +13,7 @@
   <div><div class="lab">메뉴 패널 · 광고 투명성</div><iframe id="f0" src="./index.html?v=21"></iframe></div>
   <div><div class="lab">공유 코스 ?course=11,87,14 · 순서 보기</div><iframe id="f1" src="./index.html?course=11,87,14"></iframe></div>
   <div><div class="lab">매장 시트 · 급상승 배지 (?place=11)</div><iframe id="f2" src="./index.html?place=11"></iframe></div>
+  <div><div class="lab">코스 짜기(내 맛도리에서 2곳)</div><iframe id="f3" src="./index.html?v=21"></iframe></div>
 </div>
 <pre id="out">measuring…</pre>
 <script>
@@ -50,14 +51,31 @@ function measure(win, doc) {
   const badges = [...doc.querySelectorAll("#sBadges .badge")].map((b) => b.textContent.replace(/\s+/g, " ").trim());
   info.sheetBadges = badges;
   info.sheetOpen = doc.getElementById("sheet")?.classList.contains("open") || false;
+  const cm2 = doc.getElementById("courseModal");
+  info.builder = cm2 && cm2.classList.contains("open") && doc.getElementById("courseTitle").textContent.includes("짜기") ? {
+    card: rect(cm2.querySelector(".modal-card")),
+    rows: [...cm2.querySelectorAll(".course-row")].map((r) => ({ t: r.innerText.replace(/\s+/g, " ").trim(), on: r.getAttribute("aria-pressed") })),
+    total: cm2.querySelector(".course-total .ct-big")?.textContent,
+    share: doc.getElementById("courseShare").textContent
+  } : null;
   return info;
 }
 const steps = {
   f0: (w, d) => { d.getElementById("btnMenu").click(); setTimeout(() => d.getElementById("proofMore").click(), 300); },
   f1: (w, d) => { setTimeout(() => d.getElementById("courseView").click(), 600); },
-  f2: () => {}
+  f2: () => {},
+  f3: (w, d) => {
+    d.getElementById("btnMenu").click();
+    setTimeout(() => {
+      d.getElementById("mpCourse").click();
+      setTimeout(() => {
+        const pick = (i) => { const rows = d.querySelectorAll("#courseBody [data-course-pick]"); if (rows[i]) rows[i].click(); };
+        pick(0); setTimeout(() => pick(1), 250);
+      }, 450);
+    }, 300);
+  }
 };
-const frames = ["f0", "f1", "f2"].map((id) => document.getElementById(id));
+const frames = ["f0", "f1", "f2", "f3"].map((id) => document.getElementById(id));
 let done = 0;
 const results = {};
 frames.forEach((f) => {
@@ -69,7 +87,7 @@ frames.forEach((f) => {
         setTimeout(() => {
           try { results[f.id] = measure(w, d); } catch (e) { results[f.id] = { error: String(e), stage: "measure" }; }
           if (++done === frames.length) document.getElementById("out").textContent = JSON.stringify(results, null, 1);
-        }, 1200);
+        }, 1700);
       } catch (e) {
         results[f.id] = { error: String(e), stage: "step" };
         if (++done === frames.length) document.getElementById("out").textContent = JSON.stringify(results, null, 1);

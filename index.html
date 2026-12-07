@@ -2446,7 +2446,7 @@ function renderProof() {
   const s = proofStats();
   if (!s.sample && !s.scanned) { box.hidden = true; return; }
   box.hidden = false;
-  $("proofMain").innerHTML = `광고 0원 · 협찬·광고 의심 <b>${num(s.ad)}건</b>은 뺐어요 · 90일 후기 <b>${num(s.n90)}건</b>`;
+  $("proofMain").innerHTML = `광고·협찬 <b>${num(s.ad)}건</b>은 뺐어요 · 90일 후기 <b>${num(s.n90)}건</b>`;
   $("pfN90").textContent = num(s.n90) + "건";
   $("pfAd").textContent = num(s.ad) + "건";
   $("pfScan").textContent = `${num(s.scanned)} / ${num(s.rel)}건`;
