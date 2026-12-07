@@ -14,42 +14,60 @@
 <div class="row">
   <div class="col"><div class="lab">① 매장 핀 터치 → 시트 유지 (빈 곳 탭 → 닫힘)</div><iframe id="f0" data-src="./index.html?v=22a"></iframe></div>
   <div class="col"><div class="lab">② 더블탭 후 위로 드래그 → 연속 줌</div><iframe id="f1" data-src="./index.html?v=22b"></iframe></div>
+  <div class="col"><div class="lab">③ 모바일(coarse pointer) 에뮬레이션 — 실제 버그 경로</div><iframe id="f2"></iframe></div>
 </div>
 <div class="tools">
   <button id="btnState">상태 읽기</button>
-  <button id="btnZoom">② 줌 제스처 실행</button>
+  <button id="btnZoom">② 줌인 제스처 실행</button>
   <button id="btnZoomOut">② 줌아웃 제스처 실행</button>
   <button id="btnDouble">② 그냥 더블탭 실행</button>
 </div>
 <pre id="out">loading…</pre>
 <script>
 const out = document.getElementById("out");
+const validErrors = (id) => errors[id].filter((m) => !/ResizeObserver/i.test(m));
 const frames = ["f0", "f1"].map((id) => document.getElementById(id));
-const errors = { f0: [], f1: [] };
+const errors = { f0: [], f1: [], f2: [] };
 
 function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
-
+function hook(id, w) {
+  w.addEventListener("error", (e) => errors[id].push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => errors[id].push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+  const oe = w.onerror;
+  w.onerror = function (m) { errors[id].push("onerror: " + m); if (oe) return oe.apply(this, arguments); };
+}
 frames.forEach((f) => {
   f.src = f.dataset.src + "&r=" + Date.now();
-  f.addEventListener("load", () => {
-    try {
-      const w = f.contentWindow;
-      w.addEventListener("error", (e) => errors[f.id].push("error: " + (e.message || e.type)));
-      w.addEventListener("unhandledrejection", (e) => errors[f.id].push("reject: " + ((e.reason && e.reason.message) || e.reason)));
-      const oe = w.onerror;
-      w.onerror = function (m) { errors[f.id].push("onerror: " + m); if (oe) return oe.apply(this, arguments); };
-    } catch (e) { errors[f.id].push("hook: " + e); }
-  });
+  f.addEventListener("load", () => { try { hook(f.id, f.contentWindow); } catch (e) { errors[f.id].push("hook: " + e); } });
 });
+
+/* ③ coarse pointer 에뮬레이션: matchMedia만 바꾼 사본을 iframe에 직접 써서 모바일 코드 경로를 태운다 */
+async function loadCoarseFrame() {
+  const f = document.getElementById("f2");
+  const res = await fetch("./index.html?v=22c&r=" + Date.now());
+  if (!res.ok) throw new Error("fetch " + res.status);
+  let html = await res.text();
+  const inject = '<script>(function(){var mm=window.matchMedia.bind(window);window.matchMedia=function(q){' +
+    'if(typeof q==="string"&&q.indexOf("pointer: coarse")>=0){return{matches:true,media:q,onchange:null,' +
+    'addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false;}};}' +
+    'return mm(q);};})();<\/script>';
+  const base = '<base href="' + location.origin + '/matzip-map/">';
+  html = html.replace(/<head([^>]*)>/i, "<head$1>" + base + inject);
+  const d = f.contentDocument;
+  d.open(); d.write(html); d.close();
+  await new Promise((r) => { const t = setInterval(() => { if (d.readyState === "complete") { clearInterval(t); r(); } }, 200); setTimeout(() => { clearInterval(t); r(); }, 15000); });
+  try { hook("f2", f.contentWindow); } catch (e) {}
+}
+loadCoarseFrame().catch((e) => { errors.f2.push("load: " + e.message); });
 
 function doc(id) { return document.getElementById(id).contentDocument; }
 function win(id) { return document.getElementById(id).contentWindow; }
 
 window.__state = (id) => {
-  const d = doc(id), w = win(id), f = document.getElementById(id);
+  const d = doc(id), w = win(id);
   const sheet = d && d.getElementById("sheet");
   const mapEl = d && d.getElementById("map");
-  const st = { vw: w.innerWidth, pins: d ? d.querySelectorAll(".pin").length : -1, clusters: d ? d.querySelectorAll(".cluster").length : -1 };
+  const st = { vw: w.innerWidth, coarse: !!(w.matchMedia && w.matchMedia("(pointer: coarse)").matches), pins: d ? d.querySelectorAll(".pin").length : -1, clusters: d ? d.querySelectorAll(".cluster").length : -1 };
   st.sheetOpen = !!(sheet && sheet.classList.contains("open"));
   st.sheetHeight = sheet ? sheet.offsetHeight : -1;
   st.stage = (() => { try { return w.eval("stage"); } catch (e) { return "?"; } })();
@@ -61,13 +79,15 @@ window.__state = (id) => {
   st.docScrollWidth = d ? d.documentElement.scrollWidth : -1;
   st.hOverflow = st.docScrollWidth > st.vw + 0.5;
   st.sheetRect = sheet ? (() => { const b = sheet.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; })() : null;
-  st.errors = errors[id].slice(0, 5);
+  st.errors = validErrors(id).slice(0, 5);
   return st;
 };
 
+window.__all = () => ({ f0: window.__state("f0"), f1: window.__state("f1"), f2: window.__state("f2") });
+
 /* 핀 하나의 화면 절대 좌표(부모 기준) — 바깥에서 신뢰 클릭을 보내기 위한 값 */
-window.__pinPos = () => {
-  const f = document.getElementById("f0"), d = f.contentDocument;
+function pinPos(id) {
+  const f = document.getElementById(id), d = f.contentDocument;
   if (!d) return null;
   const b = f.getBoundingClientRect();
   const pins = [...d.querySelectorAll(".pin")].filter((p) => p.querySelector(".pname"));
@@ -79,11 +99,13 @@ window.__pinPos = () => {
     }
   }
   return null;
-};
+}
+window.__pinPos = () => pinPos("f0");
+window.__pinPos2 = () => pinPos("f2");
 
 /* 지도 빈 곳(상단 바 아래, 시트 위)의 절대 좌표 */
-window.__emptyPos = () => {
-  const f = document.getElementById("f0");
+window.__emptyPos = (id) => {
+  const f = document.getElementById(id || "f0");
   const b = f.getBoundingClientRect();
   return { x: Math.round(b.left + 24), y: Math.round(b.top + 130) };
 };
@@ -103,15 +125,11 @@ window.__gesture = async (opts) => {
   const b = el.getBoundingClientRect();
   const x = b.left + b.width / 2, y = b.top + b.height / 2;
   const log = [];
-  const level0 = w.eval("map").getLevel();
   const snap = (tag) => log.push({ tag, transform: el.style.transform || "", origin: el.style.transformOrigin || "", transition: el.style.transition || "", level: w.eval("map").getLevel() });
-
-  log.push({ tag: "start", level0 });
-  /* 1탭 */
+  log.push({ tag: "start", level0: w.eval("map").getLevel() });
   el.dispatchEvent(makeEvent(el, "touchstart", [makeTouch(el, x, y)]));
   el.dispatchEvent(makeEvent(el, "touchend", []));
   await wait(90);
-  /* 2탭 → 제스처 시작 */
   el.dispatchEvent(makeEvent(el, "touchstart", [makeTouch(el, x, y)]));
   snap("t2-start");
   if (o.dragPx) {
@@ -133,12 +151,11 @@ window.__zoomTest = () => window.__gesture({ dragPx: 80 });
 window.__zoomOutTest = () => window.__gesture({ dragPx: -80 });
 window.__doubleTest = () => window.__gesture({ dragPx: 0 });
 
-let lastResult = null;
 async function run(fn, name) {
   out.textContent = "running " + name + "…";
   try {
-    lastResult = await fn();
-    out.textContent = name + ":\\n" + JSON.stringify(lastResult, null, 1) + "\\n\\nstate f1: " + JSON.stringify(window.__state("f1"), null, 1);
+    const r = await fn();
+    out.textContent = name + ":\n" + JSON.stringify(r, null, 1) + "\n\nstate f1: " + JSON.stringify(window.__state("f1"), null, 1);
   } catch (e) {
     out.textContent = name + " FAILED: " + (e && e.stack || e);
   }
@@ -147,17 +164,9 @@ document.getElementById("btnZoom").addEventListener("click", () => run(window.__
 document.getElementById("btnZoomOut").addEventListener("click", () => run(window.__zoomOutTest, "zoom-out"));
 document.getElementById("btnDouble").addEventListener("click", () => run(window.__doubleTest, "double-tap"));
 document.getElementById("btnState").addEventListener("click", () => {
-  out.textContent = JSON.stringify({
-    pin: window.__pinPos(),
-    empty: window.__emptyPos(),
-    f0: window.__state("f0"),
-    f1: window.__state("f1")
-  }, null, 1);
+  out.textContent = JSON.stringify({ pin: window.__pinPos(), pin2: window.__pinPos2(), empty0: window.__emptyPos("f0"), empty2: window.__emptyPos("f2"), all: window.__all() }, null, 1);
 });
 
-/* 준비되면 핀 좌표를 노출 */
-setTimeout(() => {
-  out.textContent = "ready: " + JSON.stringify({ f0: window.__state("f0"), f1: window.__state("f1") }, null, 1);
-}, 4000);
+setTimeout(() => { out.textContent = "state: " + JSON.stringify(window.__all(), null, 1); }, 6000);
 </script>
 </body></html>
