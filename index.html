@@ -1882,6 +1882,7 @@ function setStage(s, animate) {
   document.body.classList.toggle("sheet-open", s !== "closed");
   requestAnimationFrame(updateSheetFade);
   setTimeout(updateSheetFade, 300);   // 높이 애니메이션이 끝난 뒤 다시 계산
+  setTimeout(updateSheetFade, 900);
 }
 function closeSheet() {
   if (stage === "closed") return;
@@ -2512,6 +2513,9 @@ function init() {
   });
   $("sheetBody").addEventListener("scroll", updateSheetFade, { passive: true });
   $("sheet").addEventListener("transitionend", updateSheetFade);
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(updateSheetFade).observe($("sheetBody")); } catch (e) { /* 무시 */ }
+  }
   window.addEventListener("resize", updateSheetFade);
   $("searchInput").addEventListener("focus", () => { if (!$("searchInput").value.trim()) renderSearchDrop(); });
   $("photoMore").addEventListener("click", () => setPhotoExpanded(!$("grid").classList.contains("expanded")));
