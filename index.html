@@ -2335,8 +2335,55 @@ function requestLocation(showToast) {
   }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
 }
 
+/* 한 손 지도 줌: 지도를 두 번 탭한 뒤 손가락을 떼지 않고
+   위로 드래그하면 확대(줌 인), 아래로 드래그하면 축소(줌 아웃).
+   - 드래그 중에는 지도가 같이 끌리지 않도록 draggable을 잠시 끈다.
+   - 40px 움직임마다 1단계씩, 시작 레벨을 기준으로 계산해 단계가 바뀐다.
+   - 드래그 없이 더블탭만 하면 카카오맵 기본 동작(한 단계 확대)을 그대로 둔다. */
+function attachMapZoomGesture() {
+  const el = $("map");
+  if (!el) return;
+  const STEP = 40;            // 1단계당 픽셀
+  let lastTapAt = 0, lastTapX = 0, lastTapY = 0, zoomDrag = null;
+  const endZoom = () => {
+    if (!zoomDrag) return;
+    zoomDrag = null;
+    try { map.setDraggable(true); } catch (e) { /* 무시 */ }
+  };
+  el.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { endZoom(); return; }
+    const t = e.touches[0];
+    const near = Math.abs(t.clientX - lastTapX) < 30 && Math.abs(t.clientY - lastTapY) < 30;
+    if (Date.now() - lastTapAt < 320 && near) {
+      zoomDrag = { baseLevel: map.getLevel(), startY: t.clientY, step: 0 };
+      try { map.setDraggable(false); } catch (err) { /* 무시 */ }
+    } else {
+      zoomDrag = null;
+    }
+  }, { passive: true });
+  el.addEventListener("touchmove", (e) => {
+    if (!zoomDrag || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - zoomDrag.startY;
+    if (Math.abs(dy) < 12) return;                 // 살짝 흔들린 것은 드래그로 보지 않음
+    const step = Math.trunc(-dy / STEP);           // 위로(-) → 확대 단계+
+    if (step !== zoomDrag.step) {
+      const lv = Math.min(13, Math.max(1, zoomDrag.baseLevel - step));
+      zoomDrag.step = step;
+      map.setLevel(lv);
+    }
+    if (e.cancelable) e.preventDefault();          // 드래그 중 지도 팬·페이지 스크롤 막기
+  }, { passive: false });
+  const rememberTap = (e) => {
+    const t = (e.changedTouches && e.changedTouches[0]) || null;
+    if (t) { lastTapAt = Date.now(); lastTapX = t.clientX; lastTapY = t.clientY; }
+  };
+  el.addEventListener("touchend", (e) => { rememberTap(e); endZoom(); });
+  el.addEventListener("touchcancel", endZoom);
+}
+
 function init() {
   map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(37.3422, 127.9202), level: 6 });
+  attachMapZoomGesture();   // 한 손: 더블탭 후 위/아래로 드래그해 확대·축소
 
   renderChipCounts();
   computeStarRanks();
@@ -2426,13 +2473,13 @@ function init() {
   kakao.maps.event.addListener(map, "zoom_changed", renderMarkers);
   kakao.maps.event.addListener(map, "idle", renderMarkers);
 
-  /* 시트 드래그 (2단) */
-  const sheet = $("sheet"), grab = $("grab"), sheetHead = $("sheetHead");
-  let dragStartY = 0, dragStartH = 0, dragging = false, moved = 0;
+  /* 시트 드래그 — 2단 + 아래로 밀어 닫기 (핸들·헤더·본문이 맨 위일 때) */
+  const sheet = $("sheet"), grab = $("grab"), sheetHead = $("sheetHead"), sheetBody = $("sheetBody");
+  let dragStartY = 0, dragStartH = 0, dragging = false, moved = 0, dragStage = "peek";
   const getH = () => sheet.offsetHeight;
   const onDown = (y) => {
     if (stage === "closed") return;
-    dragging = true; moved = 0; dragStartY = y; dragStartH = getH();
+    dragging = true; moved = 0; dragStartY = y; dragStartH = getH(); dragStage = stage;
     sheet.classList.add("dragging");
   };
   const onMove = (y) => {
@@ -2449,14 +2496,18 @@ function init() {
     lastDragAt = Date.now();
     const m = sheetMetrics();
     const h = getH();
+    const pulledDown = dragStartH - h;          // 아래로 당긴 거리(+)
+    const from = dragStage;
     sheet.classList.remove("dragging");
-    if (moved < 8) { setStage(stage === "full" ? "peek" : "full"); return; }
-    if (h <= m.peek - 90) closeSheet();
-    else if (h >= m.peek + (m.full - m.peek) * 0.5) setStage("full");
-    else setStage("peek");
+    if (moved < 8) { setStage(from === "full" ? "peek" : "full"); return; }
+    /* 기본 높이에서 아래로 50px 이상 당기면 바로 닫기 */
+    if (pulledDown > 50 && from !== "full") { closeSheet(); return; }
+    if (h <= m.peek - 70) { closeSheet(); return; }
+    if (pulledDown > 0) setStage(from === "full" && h > (m.peek + m.full) / 2 ? "full" : "peek");
+    else setStage("full");                     // 위로 올리면 펼치기
   };
   const toggleStage = () => setStage(stage === "full" ? "peek" : "full");
-  /* 드래그·탭은 핸들 바와 매장명 헤더 줄에서만 받는다(본문 스크롤과 충돌 방지) */
+  /* 드래그·탭은 핸들 바와 매장명 헤더 줄에서 먼저 받는다(본문 스크롤과 충돌 방지) */
   const attachSheetDrag = (el, isHeader) => {
     const onControl = (e) => isHeader && e.target.closest("button, a, input, textarea, select");
     el.addEventListener("pointerdown", (e) => {
@@ -2477,6 +2528,25 @@ function init() {
   attachSheetDrag(sheetHead, true);
   grab.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStage(); } });
   window.addEventListener("pointerup", onUp);
+
+  /* 본문이 맨 위(scrollTop 0)일 때 아래로 당기면 시트를 닫는다 */
+  let bodyStartY = 0, bodyPull = false;
+  sheetBody.addEventListener("touchstart", (e) => {
+    if (stage === "closed" || e.touches.length !== 1) { bodyPull = false; return; }
+    bodyStartY = e.touches[0].clientY;
+    bodyPull = sheetBody.scrollTop <= 0;
+  }, { passive: true });
+  sheetBody.addEventListener("touchmove", (e) => {
+    if (!bodyPull || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - bodyStartY;
+    if (dy <= 8 || sheetBody.scrollTop > 0) { bodyPull = false; return; }
+    if (!dragging) onDown(bodyStartY);
+    if (e.cancelable) e.preventDefault();
+    onMove(e.touches[0].clientY);
+  }, { passive: false });
+  const endBodyPull = () => { bodyPull = false; if (dragging) onUp(); };
+  sheetBody.addEventListener("touchend", endBodyPull);
+  sheetBody.addEventListener("touchcancel", endBodyPull);
 
   /* 검색 */
   $("brand").addEventListener("click", openSearch);
