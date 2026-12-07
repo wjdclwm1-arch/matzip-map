@@ -340,7 +340,10 @@
   .blogtip .none { opacity: .8; font-weight: 500; }
   .src-line { margin: 0 0 7px; font-size: 11px; font-weight: 650; opacity: .72; }
   .src-line a { color: inherit; text-decoration: underline; }
-  .fact .v .live-inline { display: inline-block; margin-top: 0; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 750; background: var(--accent-soft); color: var(--accent); vertical-align: baseline; }
+  .fact .v .live-inline { display: inline-block; margin-top: 0; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 750; background: var(--accent-soft); color: var(--accent); vertical-align: baseline; white-space: nowrap; }
+  /* 실시간 안내는 영업시간 값과 같은 줄에 붙이지 않고 자기 줄에 놓는다(375px에서 잘림·가로스크롤 방지) */
+  .hl.hl-live { margin-top: 3px; }
+  .hl.hl-live .live-inline { margin-left: 0; }
   .hours-lines { display: flex; flex-direction: column; gap: 4px; }
   .hl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
   .hl-k { flex: 0 0 auto; font-size: 11px; font-weight: 800; color: var(--sub); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; line-height: 1.35; }
@@ -1092,9 +1095,10 @@ function liveInfo(p, now) {
   const be = p.breakEnd ? hm(p.breakEnd) : (info.brk ? info.brk[1] : null);
   if (st === "break" && be != null) return { cls: "warn", text: `브레이크타임 · 약 ${fmtMins(be - mins)} 뒤 오픈` };
   if (st === "open" && lo != null) {
-    if (mins >= lo) return { cls: "warn", text: `라스트오더 ${p.lastOrder} 지남 · 주문 마감` };
-    if (lo - mins <= 60) return { cls: "warn", text: `곧 마감 · 라스트오더까지 ${fmtMins(lo - mins)}` };
-    return { cls: "ok", text: `영업 중 · 라스트오더 ${p.lastOrder}까지 ${fmtMins(lo - mins)}` };
+    /* 라스트오더 시각은 아래 매장 정보에 따로 표시되므로 안내 문구에는 남은 시간만 적는다 */
+    if (mins >= lo) return { cls: "warn", text: "라스트오더 지남 · 주문 마감" };
+    if (lo - mins <= 60) return { cls: "warn", text: `곧 마감 · 라스트오더까지 ${fmtMins(lo - mins)} 남음` };
+    return { cls: "ok", text: `영업 중 · 라스트오더까지 ${fmtMins(lo - mins)} 남음` };
   }
   if (st === "open") return { cls: "ok", text: "지금 영업 중" };
   if (st === "shut" && info.open != null && info.open > mins) return { cls: "", text: `${fmtMins(info.open - mins)} 뒤 오픈` };
@@ -1660,11 +1664,12 @@ function openSheet(p, opts) {
   const li = liveInfo(p);
   const hl = hoursLines(p.hours);
   const liveHtml = `<span class="live-inline${li && li.cls ? " " + li.cls : ""}" id="liveInline"${li ? "" : " hidden"}>${li ? escapeHtml(li.text) : ""}</span>`;
+  const liveRow = `<div class="hl hl-live">${liveHtml}</div>`;
   const hoursCell = hl
     ? `<div class="hours-lines">${hl.map((r, i) => i === 0
-        ? `<div class="hl"><span class="hl-v">${escapeHtml(r.v)}</span>${liveHtml}</div>`
-        : `<div class="hl"><span class="hl-k">${escapeHtml(r.k || "")}</span><span class="hl-v">${escapeHtml(r.v)}</span></div>`).join("")}</div>`
-    : `<div class="hours-lines"><div class="hl"><span class="hl-v">매장 문의</span>${liveHtml}</div></div>`;
+        ? `<div class="hl"><span class="hl-v">${escapeHtml(r.v)}</span></div>`
+        : `<div class="hl"><span class="hl-k">${escapeHtml(r.k || "")}</span><span class="hl-v">${escapeHtml(r.v)}</span></div>`).join("")}${liveRow}</div>`
+    : `<div class="hours-lines"><div class="hl"><span class="hl-v">매장 문의</span></div>${liveRow}</div>`;
   /* 영업시간·휴무·주차가 모두 확인되지 않은 매장은 '매장 문의' 3줄 대신 한 줄 안내 + 제보 버튼으로 */
   const facts = [];
   if (!hl && !p.closed && !p.parking) {
@@ -1675,7 +1680,9 @@ function openSheet(p, opts) {
   if (p.phone) facts.push(["📞", "전화", `<a href="tel:${escapeHtml(p.phone.replace(/[^0-9+]/g, ""))}">${escapeHtml(p.phone)}</a>`]);
   if (p.nearestBus) facts.push(["🚌", "가까운 정류장", p.nearestBus]);
   if (p.priceRange) facts.push(["💸", "1인 평균", `${priceLabel(p.priceRange)} · ${won(p.priceRange)}`]);
-  if (p.lastOrder) facts.push(["⏰", "라스트오더", p.lastOrder]);
+  /* 영업시간 문자열에 이미 라스트오더 줄이 있으면 같은 시각을 한 번 더 적지 않는다 */
+  const hoursHasLo = /라스트\s*오더/.test(p.hours || "") || (hl || []).some((r) => /라스트/.test(r.k || ""));
+  if (p.lastOrder && !hoursHasLo) facts.push(["⏰", "라스트오더", p.lastOrder]);
   $("facts").innerHTML = facts.map(([ico, k, v, isHtml]) =>
     `<div class="fact"><span class="ico" aria-hidden="true">${ico}</span><span class="k">${k}</span><span class="v">${isHtml || v.startsWith("<a ") ? v : escapeHtml(v)}</span></div>`
   ).join("");
