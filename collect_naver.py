@@ -298,8 +298,12 @@ def main():
                     continue
                 seen.add(it.get("link"))
                 uniq.append(it)
+            rel_all = sum(1 for it in uniq if is_relevant(name, it))     # 훑은 글 중 관련 글 수
             if is_ambiguous(name):
-                total = sum(1 for it in uniq if is_relevant(name, it))   # 확인된 관련 글 수(하한)
+                total = rel_all                                          # 흔한 이름: 확인된 관련 글 수(하한)
+            elif len(uniq) >= 50 and rel_all / len(uniq) < 0.5:
+                # 검색 총계에 타지역·동명 글이 많이 섞인 경우(예: 서울 강남): 관련 글 비율만큼만 인정
+                total = max(rel_all, round(total * rel_all / len(uniq)))
             m = blog_metrics(name, uniq, len(uniq))
             recent_blogs = m.pop("recent_blogs", [])
 
