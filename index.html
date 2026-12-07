@@ -522,6 +522,35 @@
   .lv-sort button { border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 800; color: var(--sub); padding: 4px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
   .lv-sort button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,.15); }
   .menu-copy { margin-left: 6px; border: 1px solid var(--line); background: var(--card); color: var(--accent); font: inherit; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; cursor: pointer; }
+
+  /* ===== v21: 광고 투명성 · 코스 공유 · 급상승 ===== */
+  .mp-proof { margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: var(--ok-soft); color: var(--ok); font-size: 11.5px; font-weight: 750; line-height: 1.45; }
+  .mp-proof[hidden] { display: none; }
+  .mp-proof-row { display: flex; align-items: center; gap: 8px; }
+  .mp-proof-row span { flex: 1 1 auto; min-width: 0; }
+  .mp-proof-row button { flex: 0 0 auto; border: 0; background: none; color: inherit; font: inherit; font-size: 11px; font-weight: 800; text-decoration: underline; cursor: pointer; padding: 2px 0 2px 6px; white-space: nowrap; }
+  .mp-proof ul { list-style: none; padding: 3px 0 0; font-size: 10.5px; font-weight: 650; opacity: .92; }
+  .mp-proof ul li { display: flex; justify-content: space-between; gap: 12px; }
+  .mp-proof ul b { font-variant-numeric: tabular-nums; font-weight: 800; }
+  .badge.surge { background: var(--warn-soft); color: var(--warn); }
+  .share-banner.course { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .share-banner.course button { background: var(--accent); }
+  .share-banner.course button.x { background: transparent; color: var(--sub); }
+  .pin .pcourse { position: absolute; left: -7px; top: -7px; z-index: 2; min-width: 19px; height: 19px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: var(--accent); color: #fff; border: 2px solid #fff; font-size: 11px; font-weight: 850; line-height: 15px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.32); }
+  .pin.course .pbadge { box-shadow: 0 0 0 3px rgba(214, 36, 110, .3), 0 2px 6px rgba(0,0,0,.28); }
+  .pin.course .pname { font-weight: 850; }
+  .course-hint { font-size: 11.5px; color: var(--sub); margin-bottom: 10px; }
+  .course-list { display: flex; flex-direction: column; gap: 7px; }
+  .course-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 10px 12px; font: inherit; cursor: pointer; color: var(--ink); }
+  .course-row[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .course-row .cnum { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: var(--card); color: var(--sub); font-size: 12px; font-weight: 850; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+  .course-row[aria-pressed="true"] .cnum { background: var(--accent); color: #fff; }
+  .course-row .cmain { flex: 1 1 auto; min-width: 0; }
+  .course-row .cmain b { display: block; font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .course-row .cmain span { display: block; font-size: 11.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .course-total { margin-top: 12px; padding: 11px 13px; border-radius: 12px; background: var(--card); font-size: 12px; font-weight: 750; color: var(--sub); }
+  .course-total .ct-big { display: block; margin-top: 2px; font-size: 16px; font-weight: 850; color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .course-total .ct-note { display: block; margin-top: 3px; font-size: 11px; font-weight: 650; color: var(--sub); }
 </style>
 </head>
 <body>
@@ -544,6 +573,17 @@
   <div class="search-drop" id="searchDrop" hidden></div>
 
   <div class="menu-panel" id="menuPanel" hidden>
+    <div class="mp-proof" id="mpProof" hidden>
+      <div class="mp-proof-row">
+        <span id="proofMain">광고·협찬 글을 걸러내는 중이에요</span>
+        <button type="button" id="proofMore" aria-expanded="false" aria-controls="proofDetail">근거</button>
+      </div>
+      <ul id="proofDetail" hidden>
+        <li><span>최근 90일 관련 후기</span><b id="pfN90">0건</b></li>
+        <li><span>협찬·체험단 문구가 있어 뺀 글</span><b id="pfAd">0건</b></li>
+        <li><span>훑어본 블로그 / 원주·매장 관련만 인정</span><b id="pfScan">0 / 0건</b></li>
+      </ul>
+    </div>
     <div class="mp-sec">
       <h3>카테고리</h3>
       <div class="mp-wrap" id="mpCats">
@@ -552,6 +592,7 @@
         <button class="mchip" data-cat="카페" aria-pressed="false">☕ 카페 <span class="n" data-n="카페">0</span></button>
         <button class="mchip" data-cat="술집" aria-pressed="false">🍶 술집 <span class="n" data-n="술집">0</span></button>
         <button class="mchip saved" id="mpSaved" aria-pressed="false">♥ 내 맛도리 <span class="n" id="savedN">0</span></button>
+        <button class="mchip" id="mpSurge" aria-pressed="false">🔥 이번 주 급상승 <span class="n" id="surgeN">0</span></button>
       </div>
       <div class="mp-wrap" id="folderChips" hidden style="margin-top:6px">
         <span style="font-size:11px;color:var(--sub);align-self:center;margin-right:2px">폴더</span>
@@ -619,6 +660,7 @@
         <button class="mchip" id="mpRecent">🕘 최근 본 곳</button>
         <button class="mchip" id="mpDark">🌙 다크모드</button>
         <button class="mchip" id="mpFilter">⚙️ 상세 필터</button>
+        <button class="mchip" id="mpCourse">🍽️ 코스 짜고 공유</button>
         <button class="mchip" id="mpShare">♥ 내 맛도리 공유</button>
         <button class="mchip" id="mpExport">📤 내보내기·QR</button>
         <button class="mchip" id="mpNew">➕ 새 맛집 추천</button>
@@ -636,11 +678,17 @@
     <button id="shareSaveAll">모두 담기</button>
     <button class="x" id="shareClose" aria-label="공유 배너 닫기">✕</button>
   </div>
+  <div class="share-banner course" id="courseBanner" hidden>
+    <span id="courseText">코스 0곳</span>
+    <button id="courseView">순서 보기</button>
+    <button class="x" id="courseClose" aria-label="코스 닫기">✕</button>
+  </div>
 </div>
 
 <div class="listview" id="listview">
   <div class="lv-bar">
     <h2 id="lvTitle">목록</h2>
+    <button class="lv-share" id="lvCourse" hidden>🍽️ 코스</button>
     <button class="lv-share" id="lvShare" hidden>♥ 내 맛도리 공유</button>
     <div class="lv-sort" role="group" aria-label="정렬">
       <button type="button" data-sort="score" aria-pressed="true">점수순</button>
@@ -822,6 +870,18 @@
 </div>
 
 <!-- ===== 모달: 내보내기 ===== -->
+<!-- ===== 모달: 맛도리 코스 ===== -->
+<div class="modal" id="courseModal" role="dialog" aria-modal="true" aria-label="맛도리 코스">
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="courseTitle">공유받은 코스</h2><button class="close" data-close="courseModal" aria-label="닫기">✕</button></div>
+    <div class="modal-body" id="courseBody"></div>
+    <div class="modal-foot">
+      <button class="btn" id="courseShare">링크 공유</button>
+      <button class="btn primary" data-close="courseModal">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="exportModal" role="dialog" aria-modal="true" aria-label="내 맛도리 내보내기">
   <div class="modal-card">
     <div class="modal-head"><h2>내 맛도리 내보내기</h2><button class="close" data-close="exportModal" aria-label="닫기">✕</button></div>
@@ -919,7 +979,8 @@ const FOLDERS = ["기본", "데이트", "가족외식", "혼밥"];
 const K = {
   saved: "matzip.saved.v1", folders: "matzip.folders.v1", visited: "matzip.visited.v1",
   memo: "matzip.memo.v1", hidden: "matzip.hidden.v1", recent: "matzip.recent.v1",
-  theme: "matzip.theme.v1", reports: "matzip.reports.v1", cache: "matzip.places.cache.v1"
+  theme: "matzip.theme.v1", reports: "matzip.reports.v1", cache: "matzip.places.cache.v1",
+  course: "matzip.course.v1"
 };
 
 /* ===== 2. 상태 ===== */
@@ -937,6 +998,12 @@ let IN_VIEW = false;
 let COMPARE = [];
 let FOLDER_FILTER = "전체";
 let SHARED_IDS = null;
+/* v21: 이번 주 급상승 Top3 · 공유 코스(?course=) */
+let SURGE_IDS = [];
+let SURGE_ONLY = false;
+let COURSE_IDS = [];
+let COURSE_PICK = [];
+let COURSE_MODE = "view";
 let CUISINE = "전체";
 const SIT = new Set();
 const CUISINES = ["한식", "고기·구이", "탕·찌개·국밥", "양식·파스타", "일식·중식", "분식", "빵·디저트"];
@@ -1133,7 +1200,7 @@ function liveInfo(p, now) {
   return null;
 }
 
-/* 마감·라스트오더가 1시간 안으로 다가왔는지(곶 마감 배지) */
+/* 마감·라스트오더가 1시간 안으로 다가왔는지(곧 마감 배지) */
 function closingSoon(p, now) {
   now = now || new Date();
   if (statusOf(p, now) !== "open") return false;
@@ -1155,6 +1222,7 @@ function mapRow(r) {
     score: r.real_score || 0, prevScore: r.prev_score || 0,
     sample: (r.score_parts && r.score_parts.sample != null) ? Number(r.score_parts.sample) : null,
     n90: (r.score_parts && r.score_parts.n90 != null) ? Number(r.score_parts.n90) : null,
+    parts: (r.score_parts && typeof r.score_parts === "object") ? r.score_parts : {},
     /* 후기 부족은 '최근 90일 글 수'로 판단한다(없으면 표본으로 대체). 오래된 글만 쌓인 곳도 걸러진다. */
     lowData: (() => {
       const sp = r.score_parts || {};
@@ -1220,6 +1288,8 @@ const hasSit = (p, k) => (p.situations || []).includes(k) || (SIT_DEF[k] ? hasFe
 function passFilters(p) {
   if (HIDDEN.has(p.id)) return false;
   if (SHARED_IDS && !SHARED_IDS.includes(p.id)) return false;
+  if (COURSE_IDS.length && !COURSE_IDS.includes(p.id)) return false;
+  if (SURGE_ONLY && !SURGE_IDS.includes(p.id)) return false;
   if (CURRENT_CAT !== "전체" && catOf(p) !== CURRENT_CAT) return false;
   if (CUISINE !== "전체" && p.cuisine !== CUISINE) return false;
   if (SIT.size && ![...SIT].some((k) => hasSit(p, k))) return false;
@@ -1276,6 +1346,8 @@ function activeLabels() {
   if (RADIUS) arr.push(RADIUS === 500 ? "500m" : "1km");
   if (Q) arr.push(`"${Q}"`);
   if (SHARED_IDS) arr.push(`공유받은 ${SHARED_IDS.length}곳`);
+  if (COURSE_IDS.length) arr.push(`코스 ${COURSE_IDS.length}곳`);
+  if (SURGE_ONLY) arr.push("이번 주 급상승");
   return arr;
 }
 function updateFilterDot() {
@@ -1292,10 +1364,13 @@ function updateFilterDot() {
   const tb = document.querySelector(".topbar").getBoundingClientRect().bottom;
   const sl = $("statusLine");
   const sb = $("shareBanner");
+  const cb = $("courseBanner");
   let extra = sl.hidden ? 0 : sl.getBoundingClientRect().height + 7;
   if (sb && !sb.hidden) extra += sb.getBoundingClientRect().height + 7;
+  if (cb && !cb.hidden) extra += cb.getBoundingClientRect().height + 7;
   $("listview").style.top = Math.round(tb + extra + 4) + "px";
   $("lvShare").hidden = !SAVED_ONLY;
+  $("lvCourse").hidden = !SAVED_ONLY;
   document.querySelectorAll("[data-flag]").forEach((b) => b.setAttribute("aria-pressed", String(!!F[b.dataset.flag])));
   document.querySelectorAll("[data-budget]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.budget === F.budget)));
   document.querySelectorAll("[data-cuisine]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cuisine === CUISINE)));
@@ -1331,12 +1406,15 @@ function applyFilter(opts) {
   document.querySelectorAll("[data-cat]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === CURRENT_CAT)));
   $("mpSaved").setAttribute("aria-pressed", String(SAVED_ONLY));
   $("mpOpen").setAttribute("aria-pressed", String(OPEN_ONLY));
+  if ($("mpSurge")) $("mpSurge").setAttribute("aria-pressed", String(SURGE_ONLY));
 
   const list = visiblePlaces();
   let label;
   $("folderChips").hidden = !SAVED_ONLY;
   document.querySelectorAll("[data-folder]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.folder === FOLDER_FILTER)));
   if (SAVED_ONLY && OPEN_ONLY) label = `영업 중인 내 맛도리 ${list.length}곳`;
+  else if (COURSE_IDS.length) label = `공유 코스 ${list.length}곳`;
+  else if (SURGE_ONLY) label = `이번 주 급상승 ${list.length}곳`;
   else if (SAVED_ONLY) label = `내 맛도리 ${list.length}곳`;
   else if (OPEN_ONLY) label = `영업 중 ${list.length}곳`;
   else label = `${CURRENT_CAT === "전체" ? "맛집" : CURRENT_CAT} ${list.length}곳`;
@@ -1467,7 +1545,7 @@ function buildPin(p) {
   const cat = pinCat(p);
   el.className = `pin cat-${cat} t${tierOf(p.score || 0)}`;
   el.style.setProperty("--pw", (28 + Math.min(100, p.score || 0) / 20).toFixed(0) + "px");
-  el.innerHTML = `${starHtml(p)}<span class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${PIN_ICONS[cat]}</svg></span><span class="pdot"></span><span class="pname"></span><span class="pv" aria-hidden="true">✓</span>`;
+  el.innerHTML = `${starHtml(p)}<span class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${PIN_ICONS[cat]}</svg></span><span class="pdot"></span><span class="pname"></span><span class="pv" aria-hidden="true">✓</span><span class="pcourse" hidden></span>`;
   el.querySelector(".pname").textContent = pinName(p.name);
   el.title = p.name;
   el.addEventListener("click", (e) => {
@@ -1524,9 +1602,19 @@ function renderMarkers() {
     v.el.classList.toggle("dim", isDim(statusOf(p)));
     v.el.classList.toggle("visited", VISITED.has(p.id));
     v.el.classList.toggle("sel", !!(SELECTED && SELECTED.id === p.id));
+    const ci = COURSE_IDS.indexOf(p.id);
+    const pc = v.el.querySelector(".pcourse");
+    if (pc) { pc.hidden = ci < 0; if (ci >= 0) pc.textContent = String(ci + 1); }
+    v.el.classList.toggle("course", ci >= 0);
   });
 
   const proj = map.getProjection();
+  /* 공유 코스는 순서가 핵심이라 핀이 겹치지 않게 묶지 않고 하나씩 보여준다 */
+  if (COURSE_IDS.length) {
+    list.forEach((p) => { const v = pinViews.get(p.id); if (v) v.overlay.setMap(map); });
+    drawRadius();
+    return;
+  }
   const R = level <= 6 ? 34 : Math.min(96, 34 + (level - 6) * 12);
   const pts = list.map((p) => {
     const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(p.lat, p.lng));
@@ -1711,6 +1799,10 @@ function openSheet(p, opts) {
       badges.push(`<span class="badge delta ${up ? "up" : "down"}" title="지난 갱신 대비">${up ? "▲" : "▼"} ${Math.abs(p.score - p.prevScore)}</span>`);
     }
   }
+  const sur = surgeInfo(p);
+  if (sur) {
+    badges.push(`<span class="badge surge" title="이번 주 확인된 후기 ${sur.r7}건 · 최근 90일 평균 흐름의 ${sur.pace.toFixed(1)}배">🔥 이번 주 급상승</span>`);
+  }
   if (p.adClean) {
     badges.push(`<button type="button" class="badge clean" id="adBadge" aria-expanded="false" aria-controls="adTip" title="눌러서 기준 보기">광고 청정</button>`);
     tips.push(adTipHtml(p));
@@ -1856,8 +1948,8 @@ function updateLiveNote() {
       const soon = closingSoon(SELECTED);
       sb.hidden = false;
       sb.className = "stbadge" + (soon ? " soon" : st === "open" ? "" : " off");
-      sb.textContent = soon ? "곶마감" : "영업";
-      sb.title = soon ? "곶 마감 · 1시간 안에 닫거나 라스트오더예요" : label;
+      sb.textContent = soon ? "곧마감" : "영업";
+      sb.title = soon ? "곧 마감 · 1시간 안에 닫거나 라스트오더예요" : label;
       sb.setAttribute("aria-label", label);
     }
   }
@@ -1950,6 +2042,8 @@ function adTipHtml(p) {
     text = `최근 블로그 후기 중 협찬·체험단 등 광고성 글 비율이 ${pct}로 높아요. 40% 이상이면 주의로 표시해요.`;
     if (n) text += ` 최근 7일 후기 ${n}건 기준이에요.`;
   }
+  const smp = p.sample != null ? Number(p.sample) : 0;
+  if (smp > 0) text += ` 최근 관련 글 표본 ${smp}건 중 협찬·체험단 문구가 있어 뺀 글은 ${adCountOf(p)}건이에요.`;
   return `<span class="tip" id="adTip" role="tooltip" hidden>${escapeHtml(text)}</span>`;
 }
 function positionAdTip() {
@@ -2271,6 +2365,8 @@ async function shareSaved() {
 }
 function showShared(ids) {
   SHARED_IDS = ids;
+  SURGE_ONLY = false;
+  closeCourseView();
   const list = PLACES.filter((p) => ids.includes(p.id));
   if (!list.length) { toast("공유된 맛도리를 찾지 못했어요"); SHARED_IDS = null; return; }
   $("shareText").textContent = `친구가 공유한 맛도리 ${list.length}곳`;
@@ -2317,6 +2413,189 @@ async function copyTextTo(t) {
     try { document.execCommand("copy"); return true; } catch (err) { return false; }
     finally { document.body.removeChild(ta); }
   }
+}
+
+/* ===== 13b. v21: 광고 투명성 · 급상승 Top3 · 코스 공유 ===== */
+
+/* 매장별 '협찬·체험단 문구가 있어 뺀 글' 수. 새 필드(ad_all)가 아직 없으면 표본 비율로 역산한다(둘 다 DB 값만 사용) */
+function adCountOf(p) {
+  const sp = (p && p.parts) || {};
+  if (sp.ad_all != null) return Math.max(0, Math.round(Number(sp.ad_all) || 0));
+  const smp = Number(sp.sample) || 0;
+  const pct = sp.ad_pct != null ? Number(sp.ad_pct) : (p && p.adRatio != null ? Number(p.adRatio) : 0);
+  return Math.round(pct * smp / 100);
+}
+function proofStats() {
+  const s = { scanned: 0, rel: 0, n90: 0, ad: 0, sample: 0 };
+  PLACES.forEach((p) => {
+    const sp = p.parts || {};
+    s.scanned += Number(sp.scanned) || 0;
+    s.rel += Number(sp.rel) || 0;
+    s.n90 += Number(sp.n90) || 0;
+    s.sample += Number(sp.sample) || 0;
+    s.ad += adCountOf(p);
+  });
+  return s;
+}
+const num = (n) => Number(n || 0).toLocaleString("ko-KR");
+function renderProof() {
+  const box = $("mpProof");
+  if (!box) return;
+  const s = proofStats();
+  if (!s.sample && !s.scanned) { box.hidden = true; return; }
+  box.hidden = false;
+  $("proofMain").innerHTML = `광고 0원 · 협찬·광고 의심 <b>${num(s.ad)}건</b>은 뺐어요 · 90일 후기 <b>${num(s.n90)}건</b>`;
+  $("pfN90").textContent = num(s.n90) + "건";
+  $("pfAd").textContent = num(s.ad) + "건";
+  $("pfScan").textContent = `${num(s.scanned)} / ${num(s.rel)}건`;
+}
+
+/* 이번 주 급상승: '최근 7일 후기 수'가 자기 90일 평균 페이스보다 얼마나 빨랐는지.
+   표본이 적은 곳(90일 5건 미만)과 이번 주 3건 미만은 노이즈라 빠진다. */
+function surgeCandidates() {
+  return PLACES.map((p) => {
+    const sp = p.parts || {};
+    const n90 = Number(sp.n90) || 0;
+    const r7 = Number(p.recent7) || 0;
+    const pace = n90 > 0 ? r7 / (n90 * 7 / 90) : 0;
+    return { p, n90, r7, pace };
+  }).filter((c) => c.n90 >= 10 && c.r7 >= 3 && !c.p.lowData && c.pace >= 1)
+    .sort((a, b) => b.pace - a.pace || b.r7 - a.r7);
+}
+function computeSurge() {
+  SURGE_IDS = surgeCandidates().slice(0, 3).map((c) => c.p.id);
+  const n = $("surgeN");
+  if (n) n.textContent = String(SURGE_IDS.length);
+  const btn = $("mpSurge");
+  if (btn) btn.hidden = SURGE_IDS.length === 0;
+  if (SURGE_ONLY && !SURGE_IDS.length) SURGE_ONLY = false;
+}
+function surgeInfo(p) {
+  if (!p || SURGE_IDS.indexOf(p.id) < 0) return null;
+  return surgeCandidates().find((c) => c.p.id === p.id) || null;
+}
+
+/* --- 코스: 예상 1인 예산은 DB price_range(1인 평균)만 합산한다 --- */
+function courseUrl(ids) {
+  return location.origin + location.pathname + "?course=" + ids.join(",");
+}
+function coursePlacesFrom(ids) {
+  return (ids || []).map((id) => PLACES.find((p) => p.id === Number(id))).filter(Boolean);
+}
+function budgetOf(list) {
+  const known = list.filter((p) => Number(p.priceRange) > 0);
+  return {
+    sum: known.reduce((s, p) => s + Number(p.priceRange), 0),
+    known: known.length,
+    unknown: list.length - known.length
+  };
+}
+function courseTotalHtml(list) {
+  if (list.length < 2) {
+    return `<div class="course-total">2곳 이상 고르면 예상 1인 예산을 계산해요<span class="ct-note">가격은 DB에 저장된 1인 평균가만 씀니다</span></div>`;
+  }
+  const b = budgetOf(list);
+  const big = b.known ? num(b.sum) + "원" + (b.unknown ? " 이상" : "") : "가격 미확인";
+  const note = b.unknown
+    ? `${b.known}곳 확인 · 일부 가격 미확인 · 가격이 없는 ${b.unknown}곳은 합계에서 뺐어요`
+    : `확인된 ${b.known}곳 1인 평균가 합계`;
+  return `<div class="course-total">예상 1인 총 예산<span class="ct-big">${big}</span><span class="ct-note">${note}</span></div>`;
+}
+function courseBannerText(list) {
+  const b = budgetOf(list);
+  const money = b.known ? (b.unknown ? `확인 ${b.known}곳 ${num(b.sum)}원` : `1인 ${num(b.sum)}원`) : "가격 미확인";
+  return `🍽️ 코스 ${list.length}곳 · ${money}`;
+}
+function renderCourseModal() {
+  const body = $("courseBody");
+  if (COURSE_MODE === "build") {
+    const saved = PLACES.filter(isSaved);
+    $("courseTitle").textContent = "내 맛도리로 코스 짜기";
+    const rows = saved.map((p) => {
+      const i = COURSE_PICK.indexOf(p.id);
+      return `<button type="button" class="course-row" data-course-pick="${p.id}" aria-pressed="${i >= 0}"><span class="cnum">${i >= 0 ? i + 1 : "+"}</span><span class="cmain"><b>${escapeHtml(displayName(p.name))}</b><span>${Number(p.priceRange) > 0 ? "1인 " + won(Number(p.priceRange)) : "가격 미확인"}</span></span></button>`;
+    }).join("");
+    const picked = coursePlacesFrom(COURSE_PICK);
+    body.innerHTML = `<p class="course-hint">누른 순서가 1차·2차·3차가 돼요. 2~3곳을 골라 주세요.</p><div class="course-list">${rows}</div>${courseTotalHtml(picked)}`;
+    $("courseShare").textContent = picked.length >= 2 ? "코스 링크 공유" : "2곳 이상 골라주세요";
+    $("courseShare").disabled = picked.length < 2;
+  } else {
+    const list = coursePlacesFrom(COURSE_IDS);
+    $("courseTitle").textContent = "공유받은 코스";
+    const rows = list.map((p, i) => {
+      const price = Number(p.priceRange) > 0 ? "1인 " + won(Number(p.priceRange)) : "가격 미확인";
+      return `<button type="button" class="course-row" data-course-open="${p.id}" aria-pressed="false"><span class="cnum">${i + 1}</span><span class="cmain"><b>${escapeHtml(displayName(p.name))}</b><span>${escapeHtml(p.address || "")}${p.address ? " · " : ""}${price}</span></span></button>`;
+    }).join("");
+    body.innerHTML = `<p class="course-hint">지도 핀에 1·2·3 순서가 붙어 있어요. 매장을 누르면 상세가 열립니다.</p><div class="course-list">${rows}</div>${courseTotalHtml(list)}`;
+    $("courseShare").textContent = "링크 공유";
+    $("courseShare").disabled = false;
+  }
+}
+function openCourseBuilder() {
+  const saved = PLACES.filter(isSaved);
+  if (saved.length < 2) {
+    toast(saved.length ? "코스는 2곳부터 만들 수 있어요 · 맛도리를 하나 더 담아 주세요" : "먼저 ♡ 맛도리로 2곳 이상 담아 주세요");
+    return;
+  }
+  COURSE_MODE = "build";
+  COURSE_PICK = (lsGet(K.course, []) || []).map(Number).filter((id) => SAVED.has(id)).slice(0, 3);
+  renderCourseModal();
+  openModal("courseModal");
+}
+function toggleCoursePick(id) {
+  const i = COURSE_PICK.indexOf(id);
+  if (i >= 0) COURSE_PICK.splice(i, 1);
+  else {
+    if (COURSE_PICK.length >= 3) { toast("코스는 3곳까지 담을 수 있어요"); return; }
+    COURSE_PICK.push(id);
+  }
+  lsSet(K.course, COURSE_PICK);
+  renderCourseModal();
+}
+function courseShareText(ids) {
+  const list = coursePlacesFrom(ids);
+  const b = budgetOf(list);
+  const lines = [`원주 맛도리 코스 ${list.length}곳`, ...list.map((p, i) => `${i + 1}차 ${p.name}`)];
+  if (b.known) lines.push(b.unknown ? `예상 1인 ${num(b.sum)}원 이상 (일부 가격 미확인)` : `예상 1인 ${num(b.sum)}원`);
+  else lines.push("가격 미확인");
+  return lines.join("\n");
+}
+async function shareCourse(ids) {
+  const list = coursePlacesFrom(ids);
+  if (list.length < 2) { toast("2곳 이상 골라 주세요"); return; }
+  const url = courseUrl(list.map((p) => p.id));
+  if (navigator.share) {
+    try { await navigator.share({ title: "원주 맛도리 코스", text: courseShareText(ids), url }); return; }
+    catch (err) { if (err && err.name === "AbortError") return; }
+  }
+  const ok = await copyTextTo(courseShareText(ids) + "\n" + url);
+  toast(ok ? "코스 링크를 복사했어요 · 카톡에 붙여넣기 해보세요" : "링크를 복사하지 못했어요");
+}
+function closeCourseView() {
+  COURSE_IDS = [];
+  $("courseBanner").hidden = true;
+  try {
+    const u = new URL(location.href);
+    u.searchParams.delete("course");
+    history.replaceState(null, "", u);
+  } catch (e) { /* 무시 */ }
+}
+function showCourse(ids) {
+  const list = coursePlacesFrom((ids || []).slice(0, 3));
+  if (list.length < 2) { toast("공유된 코스를 찾지 못했어요"); COURSE_IDS = []; return; }
+  COURSE_IDS = list.map((p) => p.id);
+  CURRENT_CAT = "전체"; CUISINE = "전체"; SIT.clear(); SAVED_ONLY = false; OPEN_ONLY = false;
+  Q = ""; FOLDER_FILTER = "전체"; SURGE_ONLY = false; SHARED_IDS = null;
+  $("shareBanner").hidden = true;
+  $("courseText").textContent = courseBannerText(list);
+  $("courseBanner").hidden = false;
+  applyFilter({ silent: true });
+  if (map) {
+    const bounds = new kakao.maps.LatLngBounds();
+    list.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
+    map.setBounds(bounds);
+  }
+  toast(`공유받은 코스 ${list.length}곳을 번호대로 지도에 표시했어요`);
 }
 
 /* ===== 14. 제보 ===== */
@@ -2506,6 +2785,8 @@ function init() {
 
   renderChipCounts();
   computeStarRanks();
+  computeSurge();
+  renderProof();
   PLACES.forEach((p) => buildPin(p));
 
   document.querySelectorAll("[data-cat]").forEach((btn) => {
@@ -2816,6 +3097,36 @@ function init() {
     updateFilterDot();
   });
   $("mpExport").addEventListener("click", () => { closeMenu(); openExport(); });
+  $("mpCourse").addEventListener("click", () => { closeMenu(); openCourseBuilder(); });
+  $("lvCourse").addEventListener("click", (e) => { e.stopPropagation(); openCourseBuilder(); });
+  $("mpSurge").addEventListener("click", () => {
+    if (!SURGE_IDS.length) { toast("이번 주 급상승 매장이 아직 없어요"); return; }
+    SURGE_ONLY = !SURGE_ONLY;
+    applyFilter({ silent: !SURGE_ONLY });
+  });
+  $("proofMore").addEventListener("click", () => {
+    const d = $("proofDetail"), b = $("proofMore");
+    const open = d.hidden;
+    d.hidden = !open;
+    b.setAttribute("aria-expanded", String(open));
+    b.textContent = open ? "접기" : "근거";
+  });
+  $("courseView").addEventListener("click", () => { COURSE_MODE = "view"; renderCourseModal(); openModal("courseModal"); });
+  $("courseClose").addEventListener("click", () => { closeCourseView(); applyFilter({ silent: true }); });
+  $("courseShare").addEventListener("click", () => {
+    const ids = (COURSE_MODE === "build" ? COURSE_PICK : COURSE_IDS).slice();
+    if (ids.length < 2) { toast("2곳 이상 골라 주세요"); return; }
+    if (COURSE_MODE === "build") { showCourse(ids); closeModal("courseModal"); }
+    shareCourse(ids);
+  });
+  $("courseBody").addEventListener("click", (e) => {
+    const pick = e.target.closest("[data-course-pick]");
+    if (pick) { toggleCoursePick(Number(pick.dataset.coursePick)); return; }
+    const op = e.target.closest("[data-course-open]");
+    if (!op) return;
+    const p = PLACES.find((x) => x.id === Number(op.dataset.courseOpen));
+    if (p) { closeModal("courseModal"); panToPlace(p); openSheet(p); }
+  });
   $("mpShare").addEventListener("click", () => { closeMenu(); shareSaved(); });
   $("mpShow").addEventListener("click", () => { closeMenu(); if (VIEW_LIST) renderList(); });
   $("mpSettings").addEventListener("click", () => { closeMenu(); renderHidden(); openModal("settingsModal"); });
@@ -2929,10 +3240,13 @@ function init() {
     if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
   } catch (e) { /* 무시 */ }
 
-  /* ?place=11 딥링크 · ?ids= 공유 목록 */
+  /* ?place=11 딥링크 · ?ids= 공유 목록 · ?course= 공유 코스 */
   const params = new URLSearchParams(location.search);
   const deep = Number(params.get("place"));
-  if (deep && PLACES.some((p) => p.id === deep)) {
+  const courseParam = (params.get("course") || "").split(",").map(Number).filter(Boolean).slice(0, 3);
+  if (courseParam.length >= 2 && coursePlacesFrom(courseParam).length >= 2) {
+    setTimeout(() => showCourse(courseParam), 300);
+  } else if (deep && PLACES.some((p) => p.id === deep)) {
     setTimeout(() => focusPlace(PLACES.find((p) => p.id === deep)), 350);
   } else {
     const savedParam = params.get("saved") || params.get("ids");

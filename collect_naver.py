@@ -226,6 +226,9 @@ def blog_metrics(name, items, scanned):
                    if it.get("postdate", "0") >= D7 and not AD_RE.search(strip_tags(it.get("title", "")) + " " + strip_tags(it.get("description", ""))))
     n90 = sum(1 for it in rel if (date_of(it.get("postdate", "")) or TODAY) >= D90)
     ad_pct = ad / n * 100 if n else 0.0
+    # 화면의 '광고 투명성'용: 관련 글 전체에서 협찬·체험단 문구가 있는 글 수(표본 100건 제한 없음)
+    ad_all = sum(1 for it in rel
+                 if AD_RE.search(strip_tags(it.get("title", "")) + " " + strip_tags(it.get("description", ""))))
 
     # 광고 글을 뺀 실제 후기 최신 5개 (새 API 호출 없이 이미 받은 결과에서)
     core = core_of(name)
@@ -258,6 +261,8 @@ def blog_metrics(name, items, scanned):
         "recent7": r7_clean,
         "n90": n90,
         "ad_pct": round(ad_pct, 1),
+        "ad_all": ad_all,
+        "noise": max(0, scanned - len(rel)),
         "sat_pct": round(sat / n * 100, 1) if n else 0.0,
         "comp_pct": round(comp / n * 100, 1) if n else 0.0,
         "pattern_pct": round(pattern_ratio(name, sample), 1),
@@ -324,7 +329,7 @@ def main():
             )
             ok += 1
             print(f"  ✓ {area} {name}: 누적 {total:,} / 최근7일 {m['recent7']} / 90일 {m['n90']} / "
-                  f"광고 {m['ad_pct']}% / 만족 {m['sat_pct']}% / 불만 {m['comp_pct']}% / "
+                  f"광고 {m['ad_pct']}%(전체 {m['ad_all']}건) / 만족 {m['sat_pct']}% / 불만 {m['comp_pct']}% / "
                   f"판박이 {m['pattern_pct']}% / 표본 {m['sample']}건")
             if m["ad_pct"] >= 40:
                 print(f"    ⚠ 광고 많음 주의 ({m['ad_pct']}%)")
