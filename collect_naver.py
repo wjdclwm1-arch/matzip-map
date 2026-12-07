@@ -146,10 +146,14 @@ def is_relevant(name, it):
         return False
     if is_ambiguous(name):
         # 흔한 이름은 '제목' 기준으로만 인정: 제목에 매장명이 있고, 원주(또는 원주 동네)가 매장명 바로 근처에 있어야 함
-        title = re.sub(r"\s+", "", strip_tags(it.get("title", "")))
+        title_s = strip_tags(it.get("title", ""))
+        title = re.sub(r"\s+", "", title_s)
         if core not in title:
             return False
-        if not re.search(LOCAL_RE + r".{0,12}" + re.escape(core) + "|" + re.escape(core) + r".{0,12}" + LOCAL_RE, title):
+        # 매장명이 다른 글자에 붙은 단어의 일부(예: '허리보다')면 제외. 뒤에는 흔한 조사(에서/에/의…)만 허용
+        if not re.search(r"(?<![가-힣])" + re.escape(core) + r"(?:에서|에|의|를|을|도|와)?(?![가-힣])", title_s):
+            return False
+        if not re.search(LOCAL_RE + r".{0,25}" + re.escape(core) + "|" + re.escape(core) + r".{0,25}" + LOCAL_RE, title):
             return False
         if OTHER_REGION_RE.search(title) and "원주" not in title:
             return False                       # 제목에 다른 지역이 있으면 제외
