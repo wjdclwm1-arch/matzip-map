@@ -506,11 +506,28 @@
   .lb .nav.next { right: 12px; }
   .lb .nav[disabled] { opacity: .25; }
   .lb .hint { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom,0px)); left: 0; right: 0; text-align: center; color: rgba(255,255,255,.62); font-size: 12px; }
+
+  /* ===== 모바일 편의 기능 ===== */
+  .mapreset { position: fixed; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 126px); z-index: 6; display: flex; align-items: center; gap: 5px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.95); color: var(--ink); font: inherit; font-size: 12px; font-weight: 800; box-shadow: 0 3px 10px rgba(15,23,42,.16); cursor: pointer; }
+  .mapreset:active { transform: scale(.96); }
+  .sheet-fade { position: absolute; left: 0; right: 0; bottom: 60px; height: 36px; pointer-events: none; opacity: 0; transition: opacity .18s; background: linear-gradient(to bottom, rgba(255,255,255,0), var(--card)); }
+  .sheet.more .sheet-fade { opacity: 1; }
+  body .pin.sel { transform: translateY(-3px) scale(1.12); z-index: 3; }
+  body .pin.sel .pbadge { border-color: var(--ink); box-shadow: 0 0 0 3px #fff, 0 6px 16px rgba(15,23,42,.35); }
+  body .pin.sel .pname { font-weight: 850; }
+  .pin .pv { position: absolute; left: 50%; top: -4px; margin-left: 8px; width: 15px; height: 15px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 10px; font-weight: 900; line-height: 15px; text-align: center; display: none; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .pin.visited .pv { display: block; }
+  .stbadge.soon { background: var(--warn-soft, #fff7ed); color: var(--warn, #c2410c); border-color: transparent; }
+  .lv-sort { display: flex; gap: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+  .lv-sort button { border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 800; color: var(--sub); padding: 4px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .lv-sort button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,.15); }
+  .menu-copy { margin-left: 6px; border: 1px solid var(--line); background: var(--card); color: var(--accent); font: inherit; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; cursor: pointer; }
 </style>
 </head>
 <body>
 
 <div id="map"></div>
+<button class="mapreset" id="mapReset" type="button" aria-label="원주 전체 보기" title="원주 전체 보기">🗺️ 원주 전체</button>
 
 <div class="topwrap">
   <div class="topbar">
@@ -579,7 +596,8 @@
         <button class="mchip" data-flag="togo" aria-pressed="false">포장·배달</button>
         <button class="mchip" data-flag="localOnly" aria-pressed="false">로컬단독</button>
         <button class="mchip" data-flag="adClean" aria-pressed="false">광고청정</button>
-        <button class="mchip" data-flag="hideVisited" aria-pressed="false">가본곳 제외</button>
+        <button class="mchip" data-flag="hideVisited" aria-pressed="false">안 가본 곳만</button>
+        <button class="mchip" id="mpInView" aria-pressed="false">🗺️ 이 화면 안만</button>
       </div>
       <div class="mp-wrap" style="margin-top:6px">
         <button class="mchip" data-budget="전체" aria-pressed="true">예산 전체</button>
@@ -624,7 +642,11 @@
   <div class="lv-bar">
     <h2 id="lvTitle">목록</h2>
     <button class="lv-share" id="lvShare" hidden>♥ 내 맛도리 공유</button>
-    <select id="sortSel" aria-label="정렬">
+    <div class="lv-sort" role="group" aria-label="정렬">
+      <button type="button" data-sort="score" aria-pressed="true">점수순</button>
+      <button type="button" data-sort="distance" aria-pressed="false">가까운 순</button>
+    </div>
+    <select id="sortSel" aria-label="정렬" hidden>
       <option value="score">점수순</option>
       <option value="distance">거리순</option>
       <option value="name">이름순</option>
@@ -678,7 +700,7 @@
     </section>
 
     <section class="sec">
-      <div class="sec-title">🍽️ 대표 메뉴판 <small id="menuNote"></small></div>
+      <div class="sec-title">🍽️ 대표 메뉴판 <small id="menuNote"></small><button type="button" class="menu-copy" id="menuCopy">메뉴 복사</button></div>
       <ul class="menu" id="menuList"></ul>
       <button class="more" id="menuMore" type="button" aria-expanded="false" hidden></button>
     </section>
@@ -734,6 +756,8 @@
     </div>
   </div>
 
+  <div class="sheet-fade" id="sheetFade" aria-hidden="true"></div>
+
   <div class="actions">
     <a class="btn primary" id="callBtn" href="#">📞 전화하기</a>
     <button class="btn" id="routeBtn">🧭 길찾기</button>
@@ -767,7 +791,7 @@
           <button class="fchip" data-flag="togo" aria-pressed="false">포장·배달</button>
           <button class="fchip" data-flag="localOnly" aria-pressed="false">로컬 단독</button>
           <button class="fchip" data-flag="adClean" aria-pressed="false">광고 청정만</button>
-          <button class="fchip" data-flag="hideVisited" aria-pressed="false">가본 곳 제외</button>
+          <button class="fchip" data-flag="hideVisited" aria-pressed="false">안 가본 곳만</button>
         </div>
         <p class="fhint">표시된 태그는 매장이 등록한 정보로 실제 확인된 것만 써요. 확인된 태그가 없는 필터는 결과가 비어 있을 수 있어요.</p>
       </div>
@@ -909,6 +933,7 @@ let VIEW_LIST = false;
 let SORT = "score";
 let MY_LOC = null;
 let RADIUS = 0;
+let IN_VIEW = false;
 let COMPARE = [];
 let FOLDER_FILTER = "전체";
 let SHARED_IDS = null;
@@ -932,6 +957,8 @@ function lsGet(key, fallback) {
   try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
 }
 function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 저장 불가 시 무시 */ } }
+/* 짧은 진동 손맛(지원 기기만) */
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 14); } catch (e) { /* 무시 */ } }
 
 const SAVED = new Set((lsGet(K.saved, []) || []).map(Number));
 const VISITED = new Set((lsGet(K.visited, []) || []).map(Number));
@@ -1106,8 +1133,21 @@ function liveInfo(p, now) {
   return null;
 }
 
-/* ===== 5. 데이터 ===== */
-const LOW_SAMPLE = 5;   // 최근 90일 관련 후기가 이보다 적으면 점수 대신 "후기 부족"으로 표시
+/* 마감·라스트오더가 1시간 안으로 다가왔는지(곶 마감 배지) */
+function closingSoon(p, now) {
+  now = now || new Date();
+  if (statusOf(p, now) !== "open") return false;
+  const info = parseHours(p);
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const lo = p.lastOrder ? hm(p.lastOrder) : null;
+  const lefts = [];
+  if (info.close != null) lefts.push(info.close - mins);
+  if (lo != null) lefts.push(lo - mins);
+  if (!lefts.length) return false;
+  return Math.min(...lefts) <= 60;
+}
+
+/* ===== 5. 데이터 ===== */const LOW_SAMPLE = 5;   // 최근 90일 관련 후기가 이보다 적으면 점수 대신 "후기 부족"으로 표시
 function mapRow(r) {
   return {
     id: r.id, name: r.name, lat: r.lat, lng: r.lng,
@@ -1196,6 +1236,11 @@ function passFilters(p) {
   if (F.localOnly && p.localOnly !== true) return false;
   if (F.adClean && !p.adClean) return false;
   if (F.hideVisited && VISITED.has(p.id)) return false;
+  if (IN_VIEW && map) {
+    let b = null;
+    try { b = map.getBounds(); } catch (e) { b = null; }
+    if (b && !b.contain(new kakao.maps.LatLng(p.lat, p.lng))) return false;
+  }
   if (MY_LOC && RADIUS) {
     if (haversineKm(MY_LOC, p) * 1000 > RADIUS) return false;
   }
@@ -1416,11 +1461,12 @@ function buildPin(p) {
   const cat = pinCat(p);
   el.className = `pin cat-${cat} t${tierOf(p.score || 0)}`;
   el.style.setProperty("--pw", (28 + Math.min(100, p.score || 0) / 20).toFixed(0) + "px");
-  el.innerHTML = `${starHtml(p)}<span class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${PIN_ICONS[cat]}</svg></span><span class="pdot"></span><span class="pname"></span>`;
+  el.innerHTML = `${starHtml(p)}<span class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${PIN_ICONS[cat]}</svg></span><span class="pdot"></span><span class="pname"></span><span class="pv" aria-hidden="true">✓</span>`;
   el.querySelector(".pname").textContent = pinName(p.name);
   el.title = p.name;
   el.addEventListener("click", (e) => {
     e.stopPropagation();
+    buzz();
     overlayCache.forEach((o) => o.el && o.el.classList.remove("active"));
     el.classList.add("active");
     closeClusterList();
@@ -1470,6 +1516,8 @@ function renderMarkers() {
     const v = pinViews.get(p.id);
     if (!v) return;
     v.el.classList.toggle("dim", isDim(statusOf(p)));
+    v.el.classList.toggle("visited", VISITED.has(p.id));
+    v.el.classList.toggle("sel", !!(SELECTED && SELECTED.id === p.id));
   });
 
   const proj = map.getProjection();
@@ -1501,6 +1549,21 @@ function renderMarkers() {
   });
 
   drawRadius();
+}
+
+/* 선택된 핀 강조·가봄 핀 표시를 현재 상태에 맞춘다 */
+function syncPinState() {
+  pinViews.forEach((v, id) => {
+    v.el.classList.toggle("sel", !!(SELECTED && SELECTED.id === id));
+    v.el.classList.toggle("visited", VISITED.has(id));
+  });
+}
+
+/* 시트 본문에 더 읽을 내용이 남아 있으면 하단 그라데이션 힌트 표시 */
+function updateSheetFade() {
+  const b = $("sheetBody"), s = $("sheet");
+  if (!b || !s) return;
+  s.classList.toggle("more", b.scrollHeight - b.scrollTop - b.clientHeight > 12);
 }
 
 function drawRadius() {
@@ -1610,6 +1673,8 @@ function toggleSaved(p) {
   persistSaved();
   updateSaveBtn(p);
   renderChipCounts();
+  buzz(16);
+  syncPinState();
   if (SAVED_ONLY || VIEW_LIST) applyFilter({ silent: true });
 }
 
@@ -1754,6 +1819,8 @@ function openSheet(p, opts) {
   void sheetEl.offsetHeight;
   sheetEl.classList.remove("dragging");
   requestAnimationFrame(() => setStage("peek"));
+  syncPinState();
+  requestAnimationFrame(updateSheetFade);
 
   RECENT = [p.id, ...RECENT.filter((id) => id !== p.id)].slice(0, 10);
   lsSet(K.recent, RECENT);
@@ -1776,10 +1843,11 @@ function updateLiveNote() {
       sb.removeAttribute("title");
     } else {
       const label = STATUS_LABEL[st] || "영업 중";
+      const soon = closingSoon(SELECTED);
       sb.hidden = false;
-      sb.className = "stbadge" + (st === "open" ? "" : " off");
-      sb.textContent = "영업";
-      sb.title = label;
+      sb.className = "stbadge" + (soon ? " soon" : st === "open" ? "" : " off");
+      sb.textContent = soon ? "곶마감" : "영업";
+      sb.title = soon ? "곶 마감 · 1시간 안에 닫거나 라스트오더예요" : label;
       sb.setAttribute("aria-label", label);
     }
   }
@@ -1812,6 +1880,7 @@ function setStage(s, animate) {
   sheet.classList.toggle("open", s !== "closed");
   document.body.classList.toggle("sheet-full", s === "full");
   document.body.classList.toggle("sheet-open", s !== "closed");
+  requestAnimationFrame(updateSheetFade);
 }
 function closeSheet() {
   if (stage === "closed") return;
@@ -1963,7 +2032,17 @@ function closeSearch() {
 function renderSearchDrop() {
   const q = $("searchInput").value.trim();
   const drop = $("searchDrop");
-  if (!q) { drop.hidden = true; return; }
+  if (!q) {
+    /* 검색어 없이 포커스만 됐을 때: 최근 본 매장 최대 3곳 */
+    const recent = RECENT.map((id) => PLACES.find((x) => x.id === id)).filter(Boolean).slice(0, 3);
+    if (!recent.length) { $("searchDrop").hidden = true; return; }
+    $("searchDrop").hidden = false;
+    $("searchDrop").innerHTML = `<div class="sd-head">최근 본 매장 · 눌러서 바로 열기</div>` + recent.map((p) => `<button class="sd-row" data-goto="${p.id}">
+      <span class="sd-main"><b>${escapeHtml(displayName(p.name))}</b><small>${escapeHtml(p.oneLiner || p.address || "")}</small></span>
+      <span class="sd-score">${p.lowData ? "후기 부족" : p.score + "점"}</span>
+    </button>`).join("");
+    return;
+  }
   const hits = PLACES.filter((p) => matchQuery(p, q)).slice(0, 8);
   drop.hidden = false;
   if (!hits.length) {
@@ -2414,6 +2493,25 @@ function init() {
     if (SELECTED) openReport("edit", SELECTED);
   });
   $("menuMore").addEventListener("click", () => setMenuExpanded(!$("menuList").classList.contains("expanded")));
+  $("menuCopy").addEventListener("click", () => {
+    if (!SELECTED) return;
+    const menus = (SELECTED.menus || []).filter((m) => m && m.name);
+    if (!menus.length) { toast("복사할 메뉴 정보가 없어요"); return; }
+    const text = [`${displayName(SELECTED.name)} 대표 메뉴`, ...menus.map((m) => `· ${m.name}${m.price ? " " + m.price : ""}`)].join("\n");
+    const done = () => { buzz(12); toast("메뉴를 복사했어요 · 카톡에 붙여넣기 하세요"); };
+    const fallback = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done();
+      } catch (e) { toast("복사가 안 됐어요. 메뉴를 길게 눌러 복사해 주세요"); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+    else fallback();
+  });
+  $("sheetBody").addEventListener("scroll", updateSheetFade, { passive: true });
+  window.addEventListener("resize", updateSheetFade);
+  $("searchInput").addEventListener("focus", () => { if (!$("searchInput").value.trim()) renderSearchDrop(); });
   $("photoMore").addEventListener("click", () => setPhotoExpanded(!$("grid").classList.contains("expanded")));
   $("saveBtn").addEventListener("click", () => { if (SELECTED) toggleSaved(SELECTED); });
   $("closeBtn").addEventListener("click", closeSheet);
@@ -2422,6 +2520,8 @@ function init() {
     if (VISITED.has(SELECTED.id)) VISITED.delete(SELECTED.id); else VISITED.add(SELECTED.id);
     lsSet(K.visited, [...VISITED]);
     $("visitedBtn").setAttribute("aria-pressed", String(VISITED.has(SELECTED.id)));
+    buzz(12);
+    syncPinState();
     if (VIEW_LIST || F.hideVisited) applyFilter({ silent: true });
     toast(VISITED.has(SELECTED.id) ? "가봄으로 표시했어요" : "가봄 표시를 지웠어요");
   });
@@ -2469,7 +2569,7 @@ function init() {
     if (stage !== "closed") setStage(stage);
   });
 
-  kakao.maps.event.addListener(map, "click", closeSheet);
+  kakao.maps.event.addListener(map, "click", () => { closeSheet(); closeMenu(); });
   kakao.maps.event.addListener(map, "zoom_changed", renderMarkers);
   kakao.maps.event.addListener(map, "idle", renderMarkers);
 
@@ -2594,6 +2694,12 @@ function init() {
     toast(next === "dark" ? "다크모드로 바꿨어요" : "라이트모드로 바꿨어요");
   });
   $("sortSel").addEventListener("change", () => { SORT = $("sortSel").value; renderList(); });
+  document.querySelectorAll(".lv-sort button").forEach((b) => b.addEventListener("click", () => {
+    SORT = b.dataset.sort || "score";
+    document.querySelectorAll(".lv-sort button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    if (SORT === "distance" && !MY_LOC) toast("위치를 허용하면 가까운 순으로 정렬해요");
+    renderList();
+  }));
   $("lvList").addEventListener("click", (e) => {
     const h = e.target.closest("[data-heart]");
     if (h) { const p = PLACES.find((x) => x.id === Number(h.dataset.heart)); toggleSaved(p); renderList(); return; }
@@ -2623,6 +2729,20 @@ function init() {
   });
 
   /* 편의 도구 */
+  $("mapReset").addEventListener("click", () => {
+    map.setCenter(new kakao.maps.LatLng(37.3422, 127.9202));
+    map.setLevel(6);
+    if (stage !== "closed") closeSheet();
+    closeMenu();
+    toast("원주 전체를 한눈에 보여드려요");
+  });
+  $("mpInView").addEventListener("click", () => {
+    IN_VIEW = !IN_VIEW;
+    $("mpInView").setAttribute("aria-pressed", String(IN_VIEW));
+    closeMenu();
+    applyFilter({ silent: true });
+    toast(IN_VIEW ? "지금 화면 안 매장만 보여드려요" : "이 화면 안 필터를 풀었어요");
+  });
   $("mpRoulette").addEventListener("click", () => {
     closeMenu();
     const list = visiblePlaces();
@@ -2631,6 +2751,7 @@ function init() {
     const iv = setInterval(() => {
       toast("🎲 " + list[Math.floor(Math.random() * list.length)].name);
       if (++n >= 8) { clearInterval(iv); const pick = list[Math.floor(Math.random() * list.length)];
+        buzz(18);
         map.setLevel(4); panToPlace(pick); openSheet(pick); toast("오늘은 여기!"); }
     }, 90);
   });
