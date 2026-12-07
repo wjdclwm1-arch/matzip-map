@@ -1731,6 +1731,9 @@ function renderList() {
 let MENU_COUNT = 0, PHOTO_COUNT = 0;
 let stage = "closed";
 let lastDragAt = 0;
+/* 핀·군집을 누른 직후 지도 클릭이 같이 들어와 시트가 바로 닫히는 것을 막는 가드 */
+let sheetOpenedAt = 0;        // openSheet()가 실행된 시각
+let mapTapCloseTimer = null;  // 지도 빈 곳 탭으로 시트를 닫는 예약 타이머
 
 function setMenuExpanded(open) {
   const list = $("menuList"), btn = $("menuMore");
@@ -1778,6 +1781,8 @@ function toggleSaved(p) {
 
 function openSheet(p, opts) {
   SELECTED = p;
+  sheetOpenedAt = Date.now();
+  clearTimeout(mapTapCloseTimer);   // 방금 연 시트를 지도 탭 예약이 닫지 않게
   closeMenu();
   closeClusterList();
   $("sheet").setAttribute("aria-hidden", "false");
@@ -2716,35 +2721,123 @@ function requestLocation(showToast) {
 /* 한 손 지도 줌: 지도를 두 번 탭한 뒤 손가락을 떼지 않고
    위로 끌면 확대, 아래로 끌면 축소(그냥 더블탭은 한 단계 확대).
    - 핀·군집·버튼·목록 위에서는 동작하지 않는다(그쪽 탭을 그대로 살린다).
-   - 34px 움직임마다 1단계씩, 1~14레벨, 두 번째 탭한 지점을 기준(anchor)으로 확대한다.
-   - 터치 기기에서는 '지도 빈 곳 탭으로 시트 닫기'가 더블탭 확대와 겹치지 않도록
-     DBL_MS만큼 기다렸다가 닫는다. */
+   - 끄는 동안에는 #map을 두 번째 탭 지점 기준으로 transform: scale() 해서
+     손가락 움직임 그대로 연속으로 확대·축소한다(카카오맵 레벨은 정수라 뚝뚝 끊긴다).
+   - 손을 떼면 최종 배율에 해당하는 카카오맵 레벨(1~14)로 setLevel(anchor) 한 뒤
+     transform을 걷어 선명한 타일로 이어 준다.
+   - 터치 기기에서 '지도 빈 곳 탭으로 시트 닫기'가 더블탭 확대·핀 터치와 겹치지 않도록
+     잠깐 기다렸다가 닫고, 핀·시트를 누른 탭은 닫기로 쓰지 않는다. */
 function attachMapZoomGesture() {
   const el = $("map");
   if (!el) return;
   const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
-  const DBL_MS = 300, DBL_PX = 40, STEP_PX = 34, MOVE_PX = 6;
-  let lastTap = null, tapStart = null, zoomG = null, closeTimer = null;
+  const DBL_MS = 300, DBL_PX = 40, MOVE_PX = 6;
+  const ZOOM_PX = 110;                 /* 110px 끌면 2배 — 손가락 감도 */
+  const MIN_SCALE = 0.45, MAX_SCALE = 2.6;
+  const SHEET_GUARD_MS = 500;          /* 시트를 연 직후의 지도 탭은 닫기로 쓰지 않음 */
+  const OVERLAY_GUARD_MS = 700;        /* 핀·군집을 누른 직후의 지도 탭도 무시 */
+  let lastTap = null, tapStart = null, zoomG = null;
+  let overlayTapAt = 0;
   const onOverlay = (t) => !!(t && t.closest && t.closest(".pin, .cluster, button, a, input, .clist"));
   const closeFromMapTap = () => { closeSheet(); closeMenu(); };
 
-  /* 터치 화면에서는 지도를 한 번 탭해 시트를 닫을 때 아주 잠깐 기다려, 더블탭 확대와 구분한다 */
-  kakao.maps.event.addListener(map, "click", () => {
-    if (!coarse) { closeFromMapTap(); return; }
-    clearTimeout(closeTimer);
-    closeTimer = setTimeout(closeFromMapTap, DBL_MS + 20);
+  /* 핀·군집을 누른 탭에서 카카오맵이 함께 보내는 click을 알아보기 위한 표시 */
+  const markOverlayTap = (e) => {
+    const t = e && e.target;
+    if (t && t.closest && t.closest(".pin, .cluster, .clist")) overlayTapAt = Date.now();
+  };
+  ["pointerdown", "touchstart", "mousedown", "click"].forEach((type) => {
+    el.addEventListener(type, markOverlayTap, { capture: true, passive: true });
   });
+  /* 카카오맵 클릭 좌표가 핀·군집·시트 위인지 (터치에서 합성된 클릭 대비) */
+  const hitPinOrSheet = (ev) => {
+    try {
+      const pt = ev && ev.point;
+      if (!pt) return false;
+      const px = typeof pt.x === "number" ? pt.x : pt.getX();
+      const py = typeof pt.y === "number" ? pt.y : pt.getY();
+      const mr = el.getBoundingClientRect();
+      const x = mr.left + px, y = mr.top + py;
+      const nodes = el.querySelectorAll(".pin, .cluster");
+      for (let i = 0; i < nodes.length; i++) {
+        const b = nodes[i].getBoundingClientRect();
+        if (x >= b.left - 6 && x <= b.right + 6 && y >= b.top - 6 && y <= b.bottom + 6) return true;
+      }
+      const sh = $("sheet");
+      if (sh && sh.classList.contains("open")) {
+        const sb = sh.getBoundingClientRect();
+        if (y >= sb.top - 6) return true;
+      }
+    } catch (e) { /* 무시 */ }
+    return false;
+  };
+
+  /* 터치 화면에서는 지도를 한 번 탭해 시트를 닫을 때 아주 잠깐 기다려 더블탭 확대와 구분한다.
+     핀·군집을 누른 탭에서 카카오맵이 함께 보내는 click, 시트를 연 직후의 탭은 닫기로 쓰지 않는다. */
+  kakao.maps.event.addListener(map, "click", (ev) => {
+    const now = Date.now();
+    if (now - overlayTapAt < OVERLAY_GUARD_MS) return;
+    if (now - sheetOpenedAt < SHEET_GUARD_MS) return;
+    if (hitPinOrSheet(ev)) return;
+    if (!coarse) { closeFromMapTap(); return; }
+    clearTimeout(mapTapCloseTimer);
+    mapTapCloseTimer = setTimeout(() => {
+      if (Date.now() - sheetOpenedAt < SHEET_GUARD_MS) return;
+      closeFromMapTap();
+    }, DBL_MS + 20);
+  });
+
+  /* 끄는 동안 #map을 실시간 scale — rAF로 한 프레임에 한 번만 반영 */
+  const paintZoom = () => {
+    if (!zoomG) return;
+    zoomG.raf = 0;
+    el.style.transition = "none";
+    el.style.transformOrigin = zoomG.ox + "px " + zoomG.oy + "px";
+    el.style.transform = "scale(" + zoomG.scale.toFixed(4) + ")";
+    el.style.willChange = "transform";
+  };
+  const clearZoomStyle = () => {
+    if (zoomG && zoomG.raf) { cancelAnimationFrame(zoomG.raf); zoomG.raf = 0; }
+    el.style.transition = "";
+    el.style.transform = "";
+    el.style.transformOrigin = "";
+    el.style.willChange = "";
+  };
+  /* 손을 뗀 배율 → 카카오맵 레벨(정수, 1~14)로 넘기되, 그 순간 화면 배율이 그대로 이어지도록
+     레벨 차이만큼 남는 transform에서 출발해 1로 부드럽게 풀어 준다(끊김·튐 없음). */
+  const settleZoom = (g) => {
+    const target = Math.max(1, Math.min(14, Math.round(g.level0 - Math.log2(g.scale))));
+    const residual = Math.max(0.25, Math.min(4, g.scale * Math.pow(2, target - g.level0)));
+    map.setLevel(target, { anchor: g.anchor });
+    el.style.transition = "none";
+    el.style.transformOrigin = g.ox + "px " + g.oy + "px";
+    el.style.transform = "scale(" + residual.toFixed(4) + ")";
+    el.style.willChange = "transform";
+    requestAnimationFrame(() => {
+      if (zoomG) return;
+      el.style.transition = "transform 180ms ease-out";
+      el.style.transform = "scale(1)";
+    });
+    setTimeout(() => {
+      if (zoomG) return;                 /* 그새 새 제스처가 시작되면 건드리지 않는다 */
+      el.style.transition = "";
+      el.style.transform = "";
+      el.style.transformOrigin = "";
+      el.style.willChange = "";
+    }, 240);
+  };
 
   el.addEventListener("touchstart", (e) => {
     if (e.touches.length !== 1 || onOverlay(e.target)) { lastTap = null; tapStart = null; return; }
     const t = e.touches[0], now = Date.now();
     if (lastTap && now - lastTap.t < DBL_MS && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < DBL_PX) {
       e.preventDefault(); e.stopPropagation();          // 두 번째 터치는 우리가 처리(지도 기본 동작 차단)
-      clearTimeout(closeTimer);
+      clearTimeout(mapTapCloseTimer);
       const r = el.getBoundingClientRect();
+      const ox = t.clientX - r.left, oy = t.clientY - r.top;
       zoomG = {
-        y0: t.clientY, level0: map.getLevel(), last: map.getLevel(), moved: false,
-        anchor: map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(t.clientX - r.left, t.clientY - r.top))
+        y0: t.clientY, level0: map.getLevel(), scale: 1, moved: false, raf: 0, ox, oy,
+        anchor: map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(ox, oy))
       };
       lastTap = null; tapStart = null;
       return;
@@ -2756,30 +2849,41 @@ function attachMapZoomGesture() {
     const t = e.touches[0];
     if (zoomG) {
       e.preventDefault(); e.stopPropagation();
+      if (!t) return;
       const dy = zoomG.y0 - t.clientY;                  // 위로 끌면 +
       if (Math.abs(dy) > MOVE_PX) zoomG.moved = true;
       if (!zoomG.moved) return;
-      const target = Math.max(1, Math.min(14, zoomG.level0 - Math.round(dy / STEP_PX)));
-      if (target !== zoomG.last) {
-        zoomG.last = target;
-        map.setLevel(target, { anchor: zoomG.anchor, animate: { duration: 120 } });
-      }
+      const s = Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.pow(2, dy / ZOOM_PX)));
+      if (Math.abs(s - zoomG.scale) < 0.002) return;
+      zoomG.scale = s;
+      if (!zoomG.raf) zoomG.raf = requestAnimationFrame(paintZoom);
       return;
     }
-    if (tapStart && Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y) > 10) tapStart.moved = true;
+    if (tapStart && t && Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y) > 10) tapStart.moved = true;
   }, { capture: true, passive: false });
 
   el.addEventListener("touchend", (e) => {
     if (zoomG) {
       e.preventDefault(); e.stopPropagation();
-      if (!zoomG.moved) map.setLevel(Math.max(1, zoomG.level0 - 1), { anchor: zoomG.anchor, animate: { duration: 200 } });
+      const g = zoomG;
       zoomG = null;
+      if (g.raf) { cancelAnimationFrame(g.raf); g.raf = 0; }
+      if (!g.moved) {                                    // 그냥 더블탭 = 한 단계 확대
+        clearZoomStyle();
+        map.setLevel(Math.max(1, g.level0 - 1), { anchor: g.anchor, animate: { duration: 220 } });
+        return;
+      }
+      settleZoom(g);
       return;
     }
     lastTap = (tapStart && !tapStart.moved && Date.now() - tapStart.t < 250) ? { t: Date.now(), x: tapStart.x, y: tapStart.y } : null;
     tapStart = null;
   }, { capture: true, passive: false });
-  el.addEventListener("touchcancel", () => { zoomG = null; tapStart = null; lastTap = null; }, { capture: true });
+  el.addEventListener("touchcancel", () => {
+    zoomG = null;
+    clearZoomStyle();
+    tapStart = null; lastTap = null;
+  }, { capture: true });
 
   if (coarse && !lsGet("mz_zoomhint", false)) {
     lsSet("mz_zoomhint", true);
