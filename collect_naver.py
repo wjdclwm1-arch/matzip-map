@@ -269,10 +269,14 @@ def main():
     for p in places:
         name = p["name"].replace("(샘플)", "").strip()
         area = (p.get("area") or "원주").strip()
-        queries = [f"{area} {name}"]
-        core = core_of(name)
-        if core and core != name:
-            queries.append(f"{area} {core}")      # 지점명까지 붙이면 결과가 메마르는 가게 보완
+        custom = [k.strip() for k in (p.get("search_keywords") or "").split(",") if k.strip()]
+        if custom:
+            queries = list(dict.fromkeys(custom))[:3]   # 직접 지정한 검색어(동네·업종 포함)를 우선 사용
+        else:
+            queries = [f"{area} {name}"]
+            core = core_of(name)
+            if core and core != name:
+                queries.append(f"{area} {core}")      # 지점명까지 붙이면 결과가 메마르는 가게 보완
         try:
             total, items = 0, []
             for qi, q in enumerate(queries):
@@ -313,6 +317,9 @@ def main():
                   f"판박이 {m['pattern_pct']}% / 표본 {m['sample']}건")
             if m["ad_pct"] >= 40:
                 print(f"    ⚠ 광고 많음 주의 ({m['ad_pct']}%)")
+            if m["sample"] == 0:
+                titles = [strip_tags(it.get("title", ""))[:30] for it in uniq[:3]]
+                print(f"    · 관련 글 0건 (스캔 {len(uniq)}건, 검색어 {queries}) 스캔 예시: {titles}")
         except Exception as e:
             print(f"  ✗ {area} {name}: {e}")
         time.sleep(0.2)

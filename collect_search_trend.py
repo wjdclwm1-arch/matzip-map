@@ -239,9 +239,10 @@ def main():
         if p["id"] not in idx:
             continue
         parts = p.get("score_parts") or {}
-        if not parts or not parts.get("sample"):
+        if not parts or parts.get("sample") is None:
             print(f"  ! {p['name']}: 블로그 지표가 없어 점수를 건너뜁니다(collect_naver.py 먼저 실행).")
             continue
+        # sample 이 0이면 '수집은 했지만 관련 글이 없음' → 건너뛰지 않고 낮은 점수로 갱신(옛 높은 점수가 남지 않게)
         c = trend_parts[p["id"]]
         sc, detail = score(p, parts, c, idx[p["id"]], max_idx)
         s = steady_ratio(c)
