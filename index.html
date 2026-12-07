@@ -1103,11 +1103,14 @@ function liveInfo(p, now) {
 }
 
 /* ===== 5. 데이터 ===== */
+const LOW_SAMPLE = 5;   // 최근 90일 관련 후기가 이보다 적으면 점수 대신 "후기 부족"으로 표시
 function mapRow(r) {
   return {
     id: r.id, name: r.name, lat: r.lat, lng: r.lng,
     posts: r.posts_total || 0, recent7: r.recent_7d || 0, search: r.search_index || 0,
     score: r.real_score || 0, prevScore: r.prev_score || 0,
+    sample: (r.score_parts && r.score_parts.sample != null) ? Number(r.score_parts.sample) : null,
+    lowData: !!(r.score_parts && r.score_parts.sample != null && Number(r.score_parts.sample) < LOW_SAMPLE),
     adRatio: r.ad_ratio, adClean: !!r.is_ad_clean,
     scoreNote: (r.score_summary || "").trim(),
     blogs: Array.isArray(r.recent_blogs) ? r.recent_blogs : [],
@@ -1356,7 +1359,7 @@ function pinCat(p) {
 const STAR_RANK = new Map();
 function computeStarRanks() {
   STAR_RANK.clear();
-  const ranked = PLACES.filter((p) => p.score > 0).sort((a, b) => b.score - a.score);
+  const ranked = PLACES.filter((p) => p.score > 0 && !p.lowData).sort((a, b) => b.score - a.score);
   ranked.forEach((p, i) => {
     const n = i < 4 ? 3 : i < 10 ? 2 : i < 20 ? 1 : 0;
     if (n) STAR_RANK.set(p.id, n);
@@ -1394,7 +1397,7 @@ function showClusterList(group) {
   const items = group.items.map((i) => i.p).sort((a, b) => (b.score || 0) - (a.score || 0));
   $("clistTitle").textContent = `모여 있는 매장 ${items.length}곳`;
   $("clistBody").innerHTML = items.map((p) => {
-    const meta = [catOf(p), p.cuisine, `🔥 ${p.score || 0}점`].filter(Boolean).join(" · ");
+    const meta = [catOf(p), p.cuisine, (p.lowData ? "후기 부족" : `🔥 ${p.score || 0}점`)].filter(Boolean).join(" · ");
     return `<button type="button" class="clist-row" data-clist="${p.id}"><b>${escapeHtml(displayName(p.name))}</b><span>${escapeHtml(meta)}</span></button>`;
   }).join("");
   $("clist").hidden = false;
@@ -1540,7 +1543,8 @@ function renderList() {
   box.innerHTML = list.map((p, i) => {
     const d = distText(p);
     const bits = [];
-    if (p.score != null) bits.push(`<em class="hot">🔥 ${p.score}점</em>`);
+    if (p.lowData) bits.push(`<em>후기 부족</em>`);
+    else if (p.score != null) bits.push(`<em class="hot">🔥 ${p.score}점</em>`);
     if (d) bits.push(`<em>${d}</em>`);
     if (p.priceRange) bits.push(`<em>${priceLabel(p.priceRange)}</em>`);
     if (p.localOnly === true) bits.push(`<em class="ok">로컬 단독</em>`);
@@ -1617,7 +1621,10 @@ function openSheet(p, opts) {
 
   const blogUrl = `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent((p.area ? p.area + " " : "") + p.name)}`;
   const badges = [], tips = [];
-  if (p.score != null) {
+  if (p.lowData) {
+    badges.push(`<button type="button" class="badge cat" id="scoreBadge" aria-expanded="false" aria-controls="scoreTip" title="눌러서 설명 보기">최근 후기 부족 <span class="q" aria-hidden="true">?</span></button>`);
+    tips.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 90일 안에 확인된 관련 후기가 ${p.sample}건뿐이라 점수를 믿기 어려워요. 숫자가 낮다고 맛이 없다는 뜻은 아니에요. 순위·별 표시에서는 빠져요.</span>`);
+  } else if (p.score != null) {
     badges.push(`<button type="button" class="badge hot" id="scoreBadge" aria-expanded="false" aria-controls="scoreTip" title="눌러서 설명 보기">🔥 관심도 ${p.score}점 <span class="q" aria-hidden="true">?</span></button>`);
     tips.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 검색량·광고 비율·단골 후기·꾸준함 등을 합산해 거품을 뺀 점수예요. 매일 새벽 3시에 갱신돼요.</span>`);
     if (p.prevScore > 0 && p.prevScore !== p.score) {
@@ -1730,7 +1737,7 @@ function openSheet(p, opts) {
 
   const sims = PLACES.filter((x) => x.id !== p.id).map((x) => ({ x, d: haversineKm(p, x) })).sort((a, b) => a.d - b.d).slice(0, 2);
   $("simSec").hidden = sims.length === 0;
-  $("similar").innerHTML = sims.map(({ x, d }) => `<button class="sim" data-sim="${x.id}"><b>${escapeHtml(displayName(x.name))}</b><span>${d < 1 ? Math.round(d * 1000) + "m" : d.toFixed(1) + "km"} · 🔥 ${x.score}점</span></button>`).join("");
+  $("similar").innerHTML = sims.map(({ x, d }) => `<button class="sim" data-sim="${x.id}"><b>${escapeHtml(displayName(x.name))}</b><span>${d < 1 ? Math.round(d * 1000) + "m" : d.toFixed(1) + "km"} · ${x.lowData ? "후기 부족" : "🔥 " + x.score + "점"}</span></button>`).join("");
 
   updateLiveNote();
   $("sheetBody").scrollTop = 0;
@@ -1960,7 +1967,7 @@ function renderSearchDrop() {
     const d = distText(p);
     return `<button class="sd-row" data-goto="${p.id}">
       <span class="sd-main"><b>${escapeHtml(displayName(p.name))}</b><small>${escapeHtml(p.oneLiner || [shortHours(p.hours), shortClosed(p.closed)].filter(Boolean).join(" · "))}${d ? " · " + d : ""}</small></span>
-      <span class="sd-score">${p.score}점</span>
+      <span class="sd-score">${p.lowData ? "후기 부족" : p.score + "점"}</span>
     </button>`;
   }).join("");
 }
@@ -2005,7 +2012,7 @@ function openCompare() {
   const a = PLACES.find((p) => p.id === COMPARE[0]), b = PLACES.find((p) => p.id === COMPARE[1]);
   if (!a || !b) return;
   const rows = [
-    ["관심도", `${a.score}점`, `${b.score}점`, a.score === b.score ? 0 : (a.score > b.score ? 1 : 2)],
+    ["관심도", (a.lowData ? "후기 부족" : `${a.score}점`), (b.lowData ? "후기 부족" : `${b.score}점`), a.score === b.score ? 0 : (a.score > b.score ? 1 : 2)],
     ["광고 비율", a.adRatio != null ? `${Number(a.adRatio).toFixed(0)}%` : "-", b.adRatio != null ? `${Number(b.adRatio).toFixed(0)}%` : "-", 0],
     ["영업시간", a.hours || "-", b.hours || "-", 0],
     ["휴무", a.closed || "-", b.closed || "-", 0],
@@ -2139,7 +2146,7 @@ function savedText() {
     byFolder[f].forEach((p, i) => {
       out += `${i + 1}. ${p.name}`;
       if (p.oneLiner) out += ` — ${p.oneLiner}`;
-      out += ` (관심도 ${p.score})`;
+      if (!p.lowData) out += ` (관심도 ${p.score})`;
       if (MEMOS[p.id]) out += `\n   메모: ${MEMOS[p.id]}`;
       out += "\n";
     });
@@ -2556,7 +2563,7 @@ function init() {
     if (!list.length) { toast("최근 본 매장이 없어요"); return; }
     VIEW_LIST = true; $("listview").classList.add("show");
     $("lvTitle").textContent = "최근 본 매장";
-    $("lvList").innerHTML = list.map((p) => `<div class="lv-row" data-id="${p.id}"><div class="lv-rank">·</div><div class="lv-main"><b>${escapeHtml(displayName(p.name))}</b><p>${escapeHtml(p.oneLiner || p.address || "")}</p></div><div class="lv-side"><span class="sd-score">${p.score}점</span></div></div>`).join("");
+    $("lvList").innerHTML = list.map((p) => `<div class="lv-row" data-id="${p.id}"><div class="lv-rank">·</div><div class="lv-main"><b>${escapeHtml(displayName(p.name))}</b><p>${escapeHtml(p.oneLiner || p.address || "")}</p></div><div class="lv-side"><span class="sd-score">${p.lowData ? "후기 부족" : p.score + "점"}</span></div></div>`).join("");
     SORT = "score";
     updateFilterDot();
   });
