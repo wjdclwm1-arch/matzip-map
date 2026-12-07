@@ -1154,7 +1154,13 @@ function mapRow(r) {
     posts: r.posts_total || 0, recent7: r.recent_7d || 0, search: r.search_index || 0,
     score: r.real_score || 0, prevScore: r.prev_score || 0,
     sample: (r.score_parts && r.score_parts.sample != null) ? Number(r.score_parts.sample) : null,
-    lowData: !!(r.score_parts && r.score_parts.sample != null && Number(r.score_parts.sample) < LOW_SAMPLE),
+    n90: (r.score_parts && r.score_parts.n90 != null) ? Number(r.score_parts.n90) : null,
+    /* 후기 부족은 '최근 90일 글 수'로 판단한다(없으면 표본으로 대체). 오래된 글만 쌓인 곳도 걸러진다. */
+    lowData: (() => {
+      const sp = r.score_parts || {};
+      const basis = sp.n90 != null ? Number(sp.n90) : (sp.sample != null ? Number(sp.sample) : null);
+      return basis != null && basis < LOW_SAMPLE;
+    })(),
     adRatio: r.ad_ratio, adClean: !!r.is_ad_clean,
     scoreNote: (r.score_summary || "").trim(),
     blogs: Array.isArray(r.recent_blogs) ? r.recent_blogs : [],
@@ -1696,7 +1702,7 @@ function openSheet(p, opts) {
   const badges = [], tips = [];
   if (p.lowData) {
     badges.push(`<button type="button" class="badge cat" id="scoreBadge" aria-expanded="false" aria-controls="scoreTip" title="눌러서 설명 보기">최근 후기 부족 <span class="q" aria-hidden="true">?</span></button>`);
-    tips.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 90일 안에 확인된 관련 후기가 ${p.sample}건뿐이라 점수를 믿기 어려워요. 숫자가 낮다고 맛이 없다는 뜻은 아니에요. 순위·별 표시에서는 빠져요.</span>`);
+    tips.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 90일 안에 확인된 관련 후기가 ${p.n90 != null ? p.n90 : p.sample}건뿐이라 점수를 믿기 어려워요. 숫자가 낮다고 맛이 없다는 뜻은 아니에요. 순위·별 표시에서는 빠져요.</span>`);
   } else if (p.score != null) {
     badges.push(`<button type="button" class="badge hot" id="scoreBadge" aria-expanded="false" aria-controls="scoreTip" title="눌러서 설명 보기">🔥 관심도 ${p.score}점 <span class="q" aria-hidden="true">?</span></button>`);
     tips.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 검색량·광고 비율·단골 후기·꾸준함 등을 합산해 거품을 뺀 점수예요. 매일 새벽 3시에 갱신돼요.</span>`);
@@ -2421,49 +2427,77 @@ function requestLocation(showToast) {
 }
 
 /* 한 손 지도 줌: 지도를 두 번 탭한 뒤 손가락을 떼지 않고
-   위로 드래그하면 확대(줌 인), 아래로 드래그하면 축소(줌 아웃).
-   - 드래그 중에는 지도가 같이 끌리지 않도록 draggable을 잠시 끈다.
-   - 40px 움직임마다 1단계씩, 시작 레벨을 기준으로 계산해 단계가 바뀐다.
-   - 드래그 없이 더블탭만 하면 카카오맵 기본 동작(한 단계 확대)을 그대로 둔다. */
+   위로 끌면 확대, 아래로 끌면 축소(그냥 더블탭은 한 단계 확대).
+   - 핀·군집·버튼·목록 위에서는 동작하지 않는다(그쪽 탭을 그대로 살린다).
+   - 34px 움직임마다 1단계씩, 1~14레벨, 두 번째 탭한 지점을 기준(anchor)으로 확대한다.
+   - 터치 기기에서는 '지도 빈 곳 탭으로 시트 닫기'가 더블탭 확대와 겹치지 않도록
+     DBL_MS만큼 기다렸다가 닫는다. */
 function attachMapZoomGesture() {
   const el = $("map");
   if (!el) return;
-  const STEP = 40;            // 1단계당 픽셀
-  let lastTapAt = 0, lastTapX = 0, lastTapY = 0, zoomDrag = null;
-  const endZoom = () => {
-    if (!zoomDrag) return;
-    zoomDrag = null;
-    try { map.setDraggable(true); } catch (e) { /* 무시 */ }
-  };
+  const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  const DBL_MS = 300, DBL_PX = 40, STEP_PX = 34, MOVE_PX = 6;
+  let lastTap = null, tapStart = null, zoomG = null, closeTimer = null;
+  const onOverlay = (t) => !!(t && t.closest && t.closest(".pin, .cluster, button, a, input, .clist"));
+  const closeFromMapTap = () => { closeSheet(); closeMenu(); };
+
+  /* 터치 화면에서는 지도를 한 번 탭해 시트를 닫을 때 아주 잠깐 기다려, 더블탭 확대와 구분한다 */
+  kakao.maps.event.addListener(map, "click", () => {
+    if (!coarse) { closeFromMapTap(); return; }
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(closeFromMapTap, DBL_MS + 20);
+  });
+
   el.addEventListener("touchstart", (e) => {
-    if (e.touches.length !== 1) { endZoom(); return; }
-    const t = e.touches[0];
-    const near = Math.abs(t.clientX - lastTapX) < 30 && Math.abs(t.clientY - lastTapY) < 30;
-    if (Date.now() - lastTapAt < 320 && near) {
-      zoomDrag = { baseLevel: map.getLevel(), startY: t.clientY, step: 0 };
-      try { map.setDraggable(false); } catch (err) { /* 무시 */ }
-    } else {
-      zoomDrag = null;
+    if (e.touches.length !== 1 || onOverlay(e.target)) { lastTap = null; tapStart = null; return; }
+    const t = e.touches[0], now = Date.now();
+    if (lastTap && now - lastTap.t < DBL_MS && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < DBL_PX) {
+      e.preventDefault(); e.stopPropagation();          // 두 번째 터치는 우리가 처리(지도 기본 동작 차단)
+      clearTimeout(closeTimer);
+      const r = el.getBoundingClientRect();
+      zoomG = {
+        y0: t.clientY, level0: map.getLevel(), last: map.getLevel(), moved: false,
+        anchor: map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(t.clientX - r.left, t.clientY - r.top))
+      };
+      lastTap = null; tapStart = null;
+      return;
     }
-  }, { passive: true });
+    tapStart = { x: t.clientX, y: t.clientY, t: now, moved: false };
+  }, { capture: true, passive: false });
+
   el.addEventListener("touchmove", (e) => {
-    if (!zoomDrag || e.touches.length !== 1) return;
-    const dy = e.touches[0].clientY - zoomDrag.startY;
-    if (Math.abs(dy) < 12) return;                 // 살짝 흔들린 것은 드래그로 보지 않음
-    const step = Math.trunc(-dy / STEP);           // 위로(-) → 확대 단계+
-    if (step !== zoomDrag.step) {
-      const lv = Math.min(13, Math.max(1, zoomDrag.baseLevel - step));
-      zoomDrag.step = step;
-      map.setLevel(lv);
+    const t = e.touches[0];
+    if (zoomG) {
+      e.preventDefault(); e.stopPropagation();
+      const dy = zoomG.y0 - t.clientY;                  // 위로 끌면 +
+      if (Math.abs(dy) > MOVE_PX) zoomG.moved = true;
+      if (!zoomG.moved) return;
+      const target = Math.max(1, Math.min(14, zoomG.level0 - Math.round(dy / STEP_PX)));
+      if (target !== zoomG.last) {
+        zoomG.last = target;
+        map.setLevel(target, { anchor: zoomG.anchor, animate: { duration: 120 } });
+      }
+      return;
     }
-    if (e.cancelable) e.preventDefault();          // 드래그 중 지도 팬·페이지 스크롤 막기
-  }, { passive: false });
-  const rememberTap = (e) => {
-    const t = (e.changedTouches && e.changedTouches[0]) || null;
-    if (t) { lastTapAt = Date.now(); lastTapX = t.clientX; lastTapY = t.clientY; }
-  };
-  el.addEventListener("touchend", (e) => { rememberTap(e); endZoom(); });
-  el.addEventListener("touchcancel", endZoom);
+    if (tapStart && Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y) > 10) tapStart.moved = true;
+  }, { capture: true, passive: false });
+
+  el.addEventListener("touchend", (e) => {
+    if (zoomG) {
+      e.preventDefault(); e.stopPropagation();
+      if (!zoomG.moved) map.setLevel(Math.max(1, zoomG.level0 - 1), { anchor: zoomG.anchor, animate: { duration: 200 } });
+      zoomG = null;
+      return;
+    }
+    lastTap = (tapStart && !tapStart.moved && Date.now() - tapStart.t < 250) ? { t: Date.now(), x: tapStart.x, y: tapStart.y } : null;
+    tapStart = null;
+  }, { capture: true, passive: false });
+  el.addEventListener("touchcancel", () => { zoomG = null; tapStart = null; lastTap = null; }, { capture: true });
+
+  if (coarse && !lsGet("mz_zoomhint", false)) {
+    lsSet("mz_zoomhint", true);
+    setTimeout(() => toast("한 손 확대: 더블탭 후 위로 끌면 확대, 아래로 끌면 축소"), 1800);
+  }
 }
 
 function init() {
@@ -2579,23 +2613,27 @@ function init() {
     if (stage !== "closed") setStage(stage);
   });
 
-  kakao.maps.event.addListener(map, "click", () => { closeSheet(); closeMenu(); });
   kakao.maps.event.addListener(map, "zoom_changed", renderMarkers);
   kakao.maps.event.addListener(map, "idle", renderMarkers);
 
   /* 시트 드래그 — 2단 + 아래로 밀어 닫기 (핸들·헤더·본문이 맨 위일 때) */
   const sheet = $("sheet"), grab = $("grab"), sheetHead = $("sheetHead"), sheetBody = $("sheetBody");
-  let dragStartY = 0, dragStartH = 0, dragging = false, moved = 0, dragStage = "peek";
+  let dragStartY = 0, dragStartH = 0, dragging = false, moved = 0, dragStartStage = "peek";
+  let lastY = 0, lastT = 0, vel = 0;              // vel: 아래로 갈수록 +, 단위 px/ms
   const getH = () => sheet.offsetHeight;
   const onDown = (y) => {
     if (stage === "closed") return;
-    dragging = true; moved = 0; dragStartY = y; dragStartH = getH(); dragStage = stage;
+    dragging = true; moved = 0; dragStartY = y; dragStartH = getH();
+    dragStartStage = stage; lastY = y; lastT = performance.now(); vel = 0;
     sheet.classList.add("dragging");
   };
   const onMove = (y) => {
     if (!dragging) return;
     const dy = y - dragStartY;
     moved = Math.max(moved, Math.abs(dy));
+    const nowT = performance.now();
+    if (nowT > lastT) vel = vel * 0.6 + ((y - lastY) / (nowT - lastT)) * 0.4;
+    lastY = y; lastT = nowT;
     const m = sheetMetrics();
     const h = Math.min(m.full, Math.max(0, dragStartH - dy));
     sheet.style.height = h + "px";
@@ -2606,15 +2644,14 @@ function init() {
     lastDragAt = Date.now();
     const m = sheetMetrics();
     const h = getH();
-    const pulledDown = dragStartH - h;          // 아래로 당긴 거리(+)
-    const from = dragStage;
     sheet.classList.remove("dragging");
-    if (moved < 8) { setStage(from === "full" ? "peek" : "full"); return; }
-    /* 기본 높이에서 아래로 50px 이상 당기면 바로 닫기 */
-    if (pulledDown > 50 && from !== "full") { closeSheet(); return; }
-    if (h <= m.peek - 70) { closeSheet(); return; }
-    if (pulledDown > 0) setStage(from === "full" && h > (m.peek + m.full) / 2 ? "full" : "peek");
-    else setStage("full");                     // 위로 올리면 펼치기
+    if (moved < 8) { setStage(stage === "full" ? "peek" : "full"); return; }
+    /* 아래로 빠르게 쓸어내리면(플릭) 한 단계씩: 펼침 → 기본 → 닫힘 */
+    if (moved >= 20 && vel > 0.6) { if (dragStartStage === "full") setStage("peek"); else closeSheet(); return; }
+    /* 천천히 끌어도 기본 높이에서 90px 넘게 내리면 닫힌다 */
+    if (h <= m.peek - 90) { closeSheet(); return; }
+    if (h >= m.peek + (m.full - m.peek) * 0.5) setStage("full");
+    else setStage("peek");
   };
   const toggleStage = () => setStage(stage === "full" ? "peek" : "full");
   /* 드래그·탭은 핸들 바와 매장명 헤더 줄에서 먼저 받는다(본문 스크롤과 충돌 방지) */
@@ -2639,24 +2676,27 @@ function init() {
   grab.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStage(); } });
   window.addEventListener("pointerup", onUp);
 
-  /* 본문이 맨 위(scrollTop 0)일 때 아래로 당기면 시트를 닫는다 */
-  let bodyStartY = 0, bodyPull = false;
+  /* 본문이 맨 위(scrollTop 0)일 때 아래로 당기면 손가락을 따라 내려오고,
+     놓으면 위 규칙대로 접히거나 닫힌다 */
+  let pull = null;
   sheetBody.addEventListener("touchstart", (e) => {
-    if (stage === "closed" || e.touches.length !== 1) { bodyPull = false; return; }
-    bodyStartY = e.touches[0].clientY;
-    bodyPull = sheetBody.scrollTop <= 0;
+    if (stage === "closed" || e.touches.length !== 1) { pull = null; return; }
+    pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, active: false };
   }, { passive: true });
   sheetBody.addEventListener("touchmove", (e) => {
-    if (!bodyPull || e.touches.length !== 1) return;
-    const dy = e.touches[0].clientY - bodyStartY;
-    if (dy <= 8 || sheetBody.scrollTop > 0) { bodyPull = false; return; }
-    if (!dragging) onDown(bodyStartY);
+    if (!pull) return;
+    const t = e.touches[0], dy = t.clientY - pull.y, dx = t.clientX - pull.x;
+    if (!pull.active) {
+      if (sheetBody.scrollTop <= 0 && dy > 10 && Math.abs(dx) < dy) { pull.active = true; onDown(t.clientY); moved = 9; }
+      else if (dy < -10 || sheetBody.scrollTop > 0) { pull = null; return; }
+      else return;
+    }
     if (e.cancelable) e.preventDefault();
-    onMove(e.touches[0].clientY);
+    onMove(t.clientY);
   }, { passive: false });
-  const endBodyPull = () => { bodyPull = false; if (dragging) onUp(); };
-  sheetBody.addEventListener("touchend", endBodyPull);
-  sheetBody.addEventListener("touchcancel", endBodyPull);
+  const endPull = () => { if (pull && pull.active) onUp(); pull = null; };
+  sheetBody.addEventListener("touchend", endPull);
+  sheetBody.addEventListener("touchcancel", endPull);
 
   /* 검색 */
   $("brand").addEventListener("click", openSearch);
