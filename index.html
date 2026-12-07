@@ -1563,9 +1563,9 @@ function syncPinState() {
 function updateSheetFade() {
   const b = $("sheetBody"), s = $("sheet");
   if (!b || !s) return;
-  const atBottom = b.scrollHeight - b.scrollTop - b.clientHeight <= 12;
+  const atBottom = b.scrollTop > 0 && b.scrollHeight - b.scrollTop - b.clientHeight <= 12;
   /* 높이 애니메이션 중(clientHeight가 순간적으로 커지는 구간)에도 흔들리지 않도록
-     '기본 높이보다 내용이 긴가'로 판단한다. 스크롤이 맨 아래면 숨긴다. */
+     '기본 높이보다 내용이 긴가'로 판단한다. 사용자가 스크롤해 맨 아래에 닿았을 때만 숨긴다. */
   const longContent = b.scrollHeight > sheetMetrics().peek - 140;
   s.classList.toggle("more", longContent && !atBottom);
 }
