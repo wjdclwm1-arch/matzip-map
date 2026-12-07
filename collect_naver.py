@@ -270,13 +270,16 @@ def main():
         name = p["name"].replace("(샘플)", "").strip()
         area = (p.get("area") or "원주").strip()
         custom = [k.strip() for k in (p.get("search_keywords") or "").split(",") if k.strip()]
+        queries = [f"{area} {name}"]
+        core = core_of(name)
+        if core and core != name:
+            queries.append(f"{area} {core}")          # 지점명까지 붙이면 결과가 메마르는 가게 보완
         if custom:
-            queries = list(dict.fromkeys(custom))[:3]   # 직접 지정한 검색어(동네·업종 포함)를 우선 사용
-        else:
-            queries = [f"{area} {name}"]
-            core = core_of(name)
-            if core and core != name:
-                queries.append(f"{area} {core}")      # 지점명까지 붙이면 결과가 메마르는 가게 보완
+            if is_ambiguous(name):
+                queries = custom[:3]                  # 흔한 이름: 기본 검색어는 잡음이 많아 직접 지정한 것만 사용
+            else:
+                queries = custom[:2] + queries        # 보통 이름: 직접 지정 + 기본 검색어(지점 글 보존)
+        queries = list(dict.fromkeys(queries))[:4]
         try:
             total, items = 0, []
             for qi, q in enumerate(queries):
