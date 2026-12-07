@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px 확인 · v21</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; color: #8f8; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1160px; }
+</style>
+<body>
+<div class="row">
+  <div><div class="lab">메뉴 패널 · 광고 투명성</div><iframe id="f0" src="./index.html?v=21"></iframe></div>
+  <div><div class="lab">공유 코스 ?course=11,87,14 · 순서 보기</div><iframe id="f1" src="./index.html?course=11,87,14"></iframe></div>
+  <div><div class="lab">매장 시트 · 급상승 배지 (?place=11)</div><iframe id="f2" src="./index.html?place=11"></iframe></div>
+</div>
+<pre id="out">measuring…</pre>
+<script>
+function rect(el) { if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; }
+function measure(win, doc) {
+  const vw = win.innerWidth;
+  const info = { vw, innerHeight: win.innerHeight, docScrollWidth: doc.documentElement.scrollWidth };
+  const wide = [...doc.querySelectorAll("body *")].filter((el) => {
+    const b = el.getBoundingClientRect();
+    if (b.width <= 0 || b.height <= 0) return false;
+    if (el.closest("#map")) return false;
+    return b.right > vw + 0.5 || b.left < -0.5;
+  }).map((el) => (el.id ? "#" + el.id : el.className || el.tagName));
+  info.overflow = wide.slice(0, 8);
+  info.overflowCount = wide.length;
+  info.proof = doc.getElementById("mpProof") && !doc.getElementById("mpProof").hidden
+    ? { r: rect(doc.getElementById("mpProof")), text: doc.getElementById("proofMain").innerText.trim(), more: doc.getElementById("proofMore").textContent }
+    : null;
+  const menu = doc.getElementById("menuPanel");
+  info.menu = menu && !menu.hidden ? rect(menu) : null;
+  const sb = doc.getElementById("courseBanner");
+  info.course = sb && !sb.hidden ? { r: rect(sb), text: doc.getElementById("courseText").innerText.trim() } : null;
+  const pins = [...doc.querySelectorAll(".pin .pcourse")].filter((p) => !p.hidden).map((p) => ({
+    n: p.textContent, r: rect(p), pin: p.parentElement.querySelector(".pname")?.textContent
+  }));
+  info.coursePins = pins;
+  const cm = doc.getElementById("courseModal");
+  info.courseModal = cm && cm.classList.contains("open") ? {
+    card: rect(cm.querySelector(".modal-card")),
+    rows: [...cm.querySelectorAll(".course-row")].map((r) => r.innerText.replace(/\s+/g, " ").trim()),
+    total: cm.querySelector(".course-total .ct-big")?.textContent,
+    note: cm.querySelector(".course-total .ct-note")?.textContent,
+    buttons: [...cm.querySelectorAll(".modal-foot button")].map((b) => b.textContent.trim())
+  } : null;
+  const badges = [...doc.querySelectorAll("#sBadges .badge")].map((b) => b.textContent.replace(/\s+/g, " ").trim());
+  info.sheetBadges = badges;
+  info.sheetOpen = doc.getElementById("sheet")?.classList.contains("open") || false;
+  return info;
+}
+const steps = {
+  f0: (w, d) => { d.getElementById("btnMenu").click(); setTimeout(() => d.getElementById("proofMore").click(), 300); },
+  f1: (w, d) => { setTimeout(() => d.getElementById("courseView").click(), 600); },
+  f2: () => {}
+};
+const frames = ["f0", "f1", "f2"].map((id) => document.getElementById(id));
+let done = 0;
+const results = {};
+frames.forEach((f) => {
+  f.addEventListener("load", () => {
+    setTimeout(() => {
+      try {
+        const w = f.contentWindow, d = f.contentDocument;
+        steps[f.id](w, d);
+        setTimeout(() => {
+          try { results[f.id] = measure(w, d); } catch (e) { results[f.id] = { error: String(e), stage: "measure" }; }
+          if (++done === frames.length) document.getElementById("out").textContent = JSON.stringify(results, null, 1);
+        }, 1200);
+      } catch (e) {
+        results[f.id] = { error: String(e), stage: "step" };
+        if (++done === frames.length) document.getElementById("out").textContent = JSON.stringify(results, null, 1);
+      }
+    }, 3800);
+  });
+});
+</script>
+</body></html>

@@ -2043,7 +2043,9 @@ function adTipHtml(p) {
     if (n) text += ` 최근 7일 후기 ${n}건 기준이에요.`;
   }
   const smp = p.sample != null ? Number(p.sample) : 0;
-  if (smp > 0) text += ` 최근 관련 글 표본 ${smp}건 중 협찬·체험단 문구가 있어 뺀 글은 ${adCountOf(p)}건이에요.`;
+  const sp = p.parts || {};
+  if (sp.ad_all != null) text += ` 최근 관련 글 ${Number(sp.rel) || 0}건 중 협찬·체험단 문구가 있어 뺀 글은 ${adCountOf(p)}건이에요.`;
+  else if (smp > 0) text += ` 최근 관련 글 표본 ${smp}건 중 협찬·체험단 문구가 있어 뺀 글은 ${adCountOf(p)}건이에요.`;
   return `<span class="tip" id="adTip" role="tooltip" hidden>${escapeHtml(text)}</span>`;
 }
 function positionAdTip() {
@@ -2492,7 +2494,7 @@ function budgetOf(list) {
 }
 function courseTotalHtml(list) {
   if (list.length < 2) {
-    return `<div class="course-total">2곳 이상 고르면 예상 1인 예산을 계산해요<span class="ct-note">가격은 DB에 저장된 1인 평균가만 씀니다</span></div>`;
+    return `<div class="course-total">2곳 이상 고르면 예상 1인 예산을 계산해요<span class="ct-note">DB에 있는 1인 평균가만 더해요</span></div>`;
   }
   const b = budgetOf(list);
   const big = b.known ? num(b.sum) + "원" + (b.unknown ? " 이상" : "") : "가격 미확인";
@@ -2526,7 +2528,7 @@ function renderCourseModal() {
       const price = Number(p.priceRange) > 0 ? "1인 " + won(Number(p.priceRange)) : "가격 미확인";
       return `<button type="button" class="course-row" data-course-open="${p.id}" aria-pressed="false"><span class="cnum">${i + 1}</span><span class="cmain"><b>${escapeHtml(displayName(p.name))}</b><span>${escapeHtml(p.address || "")}${p.address ? " · " : ""}${price}</span></span></button>`;
     }).join("");
-    body.innerHTML = `<p class="course-hint">지도 핀에 1·2·3 순서가 붙어 있어요. 매장을 누르면 상세가 열립니다.</p><div class="course-list">${rows}</div>${courseTotalHtml(list)}`;
+    body.innerHTML = `<p class="course-hint">지도 핀에 1·2·3 순서가 붙어 있어요. 매장을 누르면 상세가 열려요.</p><div class="course-list">${rows}</div>${courseTotalHtml(list)}`;
     $("courseShare").textContent = "링크 공유";
     $("courseShare").disabled = false;
   }
@@ -2590,6 +2592,12 @@ function showCourse(ids) {
   $("courseText").textContent = courseBannerText(list);
   $("courseBanner").hidden = false;
   applyFilter({ silent: true });
+  try {
+    const u = new URL(location.href);
+    u.searchParams.delete("place");
+    u.searchParams.set("course", COURSE_IDS.join(","));
+    history.replaceState(null, "", u);
+  } catch (e) { /* 무시 */ }
   if (map) {
     const bounds = new kakao.maps.LatLngBounds();
     list.forEach((p) => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
