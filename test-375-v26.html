@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px 전화번호 행 확인 · v26</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; color: #8f9; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1200px; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab" id="lab">① 375×812 · 매장 시트</div><iframe id="f0"></iframe></div>
+</div>
+<pre id="out">loading…</pre>
+<script>
+/* ?place=<id> 로 매장을 바꿔 열 수 있다 (기본: 애슐리퀸즈 AK원주점 = 0507 번호) */
+const params = new URLSearchParams(location.search);
+const place = params.get("place") || "201";
+const f0 = document.getElementById("f0");
+const out = document.getElementById("out");
+const errors = [];
+f0.src = "./index.html?v=26&place=" + encodeURIComponent(place) + "&r=" + Date.now();
+document.getElementById("lab").textContent = "① 375×812 · 매장 시트 (place=" + place + ")";
+f0.addEventListener("load", () => {
+  const w = f0.contentWindow;
+  w.addEventListener("error", (e) => errors.push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => errors.push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+});
+
+window.__phone = async () => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const link = d.querySelector("#facts .phone-cell a[href^='tel:']");
+  if (!link) return { found: false, factsHtml: (d.getElementById("facts") || {}).innerHTML?.slice(0, 400) };
+  const cell = link.closest(".phone-cell");
+  const badge = cell.querySelector(".safe-num");
+  const lb = link.getBoundingClientRect(), cb = cell.getBoundingClientRect(), vb = link.closest(".v").getBoundingClientRect();
+  const cs = w.getComputedStyle(link), rb = d.getElementById("sheetBody").getBoundingClientRect();
+  const res = {
+    found: true, vw: w.innerWidth, scrollW: d.documentElement.scrollWidth,
+    text: link.textContent, tel: link.getAttribute("href"),
+    badge: badge ? badge.textContent : null,
+    badgeRect: badge ? (() => { const b = badge.getBoundingClientRect(); return { w: +b.width.toFixed(1), h: +b.height.toFixed(1), l: +b.left.toFixed(1), r: +b.right.toFixed(1), t: +b.top.toFixed(1), b: +b.bottom.toFixed(1) }; })() : null,
+    linkRect: { w: +lb.width.toFixed(1), h: +lb.height.toFixed(1), l: +lb.left.toFixed(1), r: +lb.right.toFixed(1), t: +lb.top.toFixed(1), b: +lb.bottom.toFixed(1) },
+    vRect: { h: +vb.height.toFixed(1), t: +vb.top.toFixed(1), b: +vb.bottom.toFixed(1) },
+    gapBadgeLink: badge ? +(lb.left - badge.getBoundingClientRect().right).toFixed(2) : null,
+    centerDelta: badge ? +(((badge.getBoundingClientRect().top + badge.getBoundingClientRect().bottom) / 2) - ((lb.top + lb.bottom) / 2)).toFixed(2) : null,
+    css: { ls: cs.letterSpacing, fvn: cs.fontVariantNumeric, ffs: cs.fontFeatureSettings, fw: cs.fontWeight, fs: cs.fontSize, lh: cs.lineHeight, ws: cs.whiteSpace },
+    /** 전화 행 오른쪽이 시트 본문 오른쪽을 넘는지 */
+    rightOverflow: +(lb.right - (rb.right - 16)).toFixed(1),
+    sheetBodyRight: +rb.right.toFixed(1),
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    rowHeight: +link.closest(".fact").getBoundingClientRect().height.toFixed(1),
+    errors: errors.filter((m) => !/ResizeObserver/i.test(m)).slice(0, 5)
+  };
+  return res;
+};
+window.__all = async () => {
+  const d = f0.contentDocument;
+  const rows = [...d.querySelectorAll("#facts .fact")].map((f) => ({
+    k: f.querySelector(".k")?.textContent.trim(),
+    h: +f.getBoundingClientRect().height.toFixed(1),
+    v: f.querySelector(".v")?.textContent.trim().slice(0, 40)
+  }));
+  return { place, rows, phone: await window.__phone() };
+};
+(async () => {
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try { if (f0.contentDocument && f0.contentDocument.querySelector("#facts .fact")) break; } catch (e) {}
+  }
+  try { out.textContent = JSON.stringify(await window.__all(), null, 1); } catch (e) { out.textContent = "err " + e.message; }
+})();
+</script>
+</body>
+</html>
