@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px · v34 010 휴대폰 번호 화면 가림 + 6곳 복원</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1200px; color: #8f9; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab" id="lab">① 375×812 · 라이브 지도 (v34)</div><iframe id="f0"></iframe></div>
+</div>
+<pre id="out">loading…</pre>
+<script>
+/* v34 확인 하네스: 010 휴대폰 번호는 정보 카드에 숫자 노출 0, 하단 '전화하기'는 tel: 유지 */
+const q = new URLSearchParams(location.search);
+const f0 = document.getElementById("f0");
+const out = document.getElementById("out");
+const wErrors = [];
+const cErrors = [];
+window.addEventListener("error", (e) => wErrors.push("parent error: " + (e.message || e.type)));
+f0.src = "./index.html?v=34&r=" + Date.now() + (q.get("place") ? "&place=" + encodeURIComponent(q.get("place")) : "");
+
+f0.addEventListener("load", () => {
+  let w;
+  try { w = f0.contentWindow; } catch (e) { return; }
+  w.addEventListener("error", (e) => wErrors.push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => wErrors.push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+  try {
+    const oc = w.console;
+    ["error", "warn"].forEach((k) => {
+      const orig = oc[k].bind(oc);
+      oc[k] = function (...a) { try { cErrors.push(k + ": " + a.map((x) => (x && x.message) || String(x)).join(" ")); } catch (e) {} return orig(...a); };
+    });
+  } catch (e) {}
+});
+
+const r1 = (n) => +Number(n).toFixed(1);
+const frameOffset = () => { const b = f0.getBoundingClientRect(); return { left: r1(b.left), top: r1(b.top), w: r1(b.width), h: r1(b.height) }; };
+
+window.__state = () => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const off = frameOffset();
+  const el = (id) => d.getElementById(id);
+  const factRows = [...d.querySelectorAll("#facts .fact")].map((row) => {
+    const k = (row.querySelector(".k") || {}).textContent || "";
+    const v = row.querySelector(".v");
+    const txt = v ? v.innerText.replace(/\s+/g, " ").trim() : "";
+    const tel = row.querySelector("a[href^='tel:']");
+    return {
+      k, text: txt,
+      digits: (txt.match(/\d/g) || []).length,
+      tel: tel ? tel.getAttribute("href") : null,
+      sub: !!row.querySelector(".v-sub"),
+      report: !!row.querySelector(".fact-report")
+    };
+  });
+  const phoneRow = factRows.find((r) => /전화/.test(r.k)) || null;
+  const call = el("callBtn");
+  const sheet = el("sheet");
+  return {
+    vw: w.innerWidth, vh: w.innerHeight,
+    scrollW: d.documentElement.scrollWidth,
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    sheetOpen: sheet.classList.contains("open"),
+    sheetName: (el("sName") || {}).textContent,
+    sheetH: r1(sheet.getBoundingClientRect().height),
+    facts: factRows,
+    phoneRow,
+    call: call ? {
+      text: call.textContent.trim(), href: call.getAttribute("href"),
+      cls: call.className, ariaDisabled: call.getAttribute("aria-disabled"),
+      hidden: call.hidden, w: r1(call.getBoundingClientRect().width)
+    } : null,
+    sheetHas010: /010/.test(sheet.innerText || ""),
+    errors: [...wErrors, ...cErrors].filter((m) => !/ResizeObserver/i.test(m)).slice(0, 10)
+  };
+};
+
+window.__openPlace = (q) => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  if (!w || !w.openSearch) return "not ready";
+  try {
+    w.openSearch();
+    const inp = d.getElementById("searchInput");
+    inp.value = q;
+    inp.dispatchEvent(new w.Event("input", { bubbles: true }));
+    const row = d.querySelector("#searchDrop .sd-row");
+    if (!row) return "no hit: " + q;
+    const label = row.innerText.replace(/\s+/g, " ").trim();
+    row.click();
+    return "opened " + label;
+  } catch (e) { return "err " + e.message; }
+};
+
+window.__openById = (id) => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  if (!w || !w.__matzip || !w.__matzip.places) return "not ready";
+  const p = w.__matzip.places.find((x) => x.id === id);
+  if (!p) return "no place " + id;
+  w.openSheet(p, true);
+  return "opened " + p.name;
+};
+
+window.__paint = () => { try { out.textContent = JSON.stringify(window.__state(), null, 1); } catch (e) { out.textContent = "err " + e.message; } };
+
+(async () => {
+  for (let i = 0; i < 150; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try { if (f0.contentDocument && f0.contentDocument.querySelector(".pin")) break; } catch (e) {}
+  }
+  window.__paint();
+  setInterval(window.__paint, 2000);
+})();
+</script>
+</body>
+</html>
