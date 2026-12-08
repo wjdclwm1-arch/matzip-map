@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px 시트 스크롤 확인 · v24</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  .tools { padding: 0 10px 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  pre { margin: 8px; padding: 10px; background: #111; color: #8f8; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1560px; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab">① 375×812 · 매장 시트</div><iframe id="f0" data-src="./index.html?v=24a"></iframe></div>
+  <div class="col"><div class="lab">② 375×812 · 모바일(coarse pointer) 코드 경로</div><iframe id="f1"></iframe></div>
+</div>
+<div class="tools">
+  <button id="btnOpen0">① 시트 열기</button>
+  <button id="btnMetrics">시트 본문 계측</button>
+  <button id="btnSwipeUp">본문 위로 쓸어올리기(내용 아래로)</button>
+  <button id="btnSwipeDown">본문 최상단에서 아래로 쓸어내리기</button>
+  <button id="btnScrollThenDown">스크롤 후 아래로 쓸어내리기</button>
+  <button id="btnAll">전체 상태</button>
+</div>
+<pre id="out">loading…</pre>
+<script>
+const out = document.getElementById("out");
+const errors = { f0: [], f1: [] };
+const log = (o) => { out.textContent = JSON.stringify(o, null, 1); };
+
+const f0 = document.getElementById("f0");
+f0.src = f0.dataset.src + "&r=" + Date.now();
+f0.addEventListener("load", () => hook("f0", f0.contentWindow));
+
+function hook(id, w) {
+  try {
+    w.addEventListener("error", (e) => errors[id].push("error: " + (e.message || e.type)));
+    w.addEventListener("unhandledrejection", (e) => errors[id].push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+  } catch (e) { /* 무시 */ }
+}
+
+/* ② coarse pointer 경로: matchMedia만 바꾼 사본을 iframe에 직접 쓴다 */
+async function loadCoarseFrame() {
+  const f = document.getElementById("f1");
+  const res = await fetch("./index.html?v=24c&r=" + Date.now());
+  if (!res.ok) throw new Error("fetch " + res.status);
+  let html = await res.text();
+  const inject = '<script>(function(){var mm=window.matchMedia.bind(window);window.matchMedia=function(q){' +
+    'if(typeof q==="string"&&q.indexOf("pointer: coarse")>=0){return{matches:true,media:q,onchange:null,' +
+    'addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false;}};}' +
+    'return mm(q);};})();<\/script>';
+  const base = '<base href="' + location.origin + location.pathname.replace(/[^/]*$/, "") + '">';
+  html = html.replace(/<head([^>]*)>/i, "<head$1>" + base + inject);
+  const d = f.contentDocument;
+  d.open(); d.write(html); d.close();
+  await new Promise((r) => { const t = setInterval(() => { if (d.readyState === "complete") { clearInterval(t); r(); } }, 200); setTimeout(() => { clearInterval(t); r(); }, 15000); });
+  hook("f1", f.contentWindow);
+}
+loadCoarseFrame().catch((e) => { errors.f1.push("load: " + e.message); });
+
+const doc = (id) => document.getElementById(id).contentDocument;
+const win = (id) => document.getElementById(id).contentWindow;
+
+/* 핀 하나의 화면 절대 좌표 — 브라우저의 실제 클릭을 보내기 위한 값 */
+window.__pinPos = (id) => {
+  const f = document.getElementById(id), d = f.contentDocument;
+  if (!d) return null;
+  const b = f.getBoundingClientRect();
+  const pins = [...d.querySelectorAll(".pin")].filter((p) => p.querySelector(".pname"));
+  for (const p of pins) {
+    const r = p.getBoundingClientRect();
+    const x = b.left + r.left + r.width / 2, y = b.top + r.top + r.height / 2;
+    if (y > b.top + 150 && y < b.top + 470 && x > b.left + 40 && x < b.left + 335) {
+      return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, name: p.querySelector(".pname").textContent };
+    }
+  }
+  return null;
+};
+
+function metrics(id) {
+  const d = doc(id), w = win(id);
+  const s = d.getElementById("sheet"), b = d.getElementById("sheetBody");
+  const r = b.getBoundingClientRect();
+  const top = d.elementFromPoint(r.left + 20, r.top + 30);
+  const before = b.scrollTop;
+  b.scrollTop = 260;
+  const after = b.scrollTop;
+  b.scrollTop = before;
+  return {
+    vw: w.innerWidth, vh: w.innerHeight,
+    coarse: !!(w.matchMedia && w.matchMedia("(pointer: coarse)").matches),
+    stage: (() => { try { return w.eval("stage"); } catch (e) { return "?"; } })(),
+    sheetOpen: s.classList.contains("open"),
+    sheetH: Math.round(s.getBoundingClientRect().height),
+    display: w.getComputedStyle(s).display,
+    classes: s.className,
+    bodyH: Math.round(r.height), clientH: b.clientHeight, scrollH: b.scrollHeight,
+    scrollable: b.scrollHeight - b.clientHeight,
+    scrollTopSet: after,
+    topEl: top ? (top.tagName + "." + (top.className || "")) : null,
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    errors: errors[id].filter((m) => !/ResizeObserver/i.test(m)).slice(0, 5)
+  };
+}
+window.__metrics = (id) => metrics(id);
+
+/* 시트 본문에 TouchEvent를 보낸다. dir: up=손가락을 위로(내용은 아래로) / down=아래로 */
+window.__swipe = (id, dir) => {
+  const d = doc(id), w = win(id);
+  const b = d.getElementById("sheetBody");
+  const r = b.getBoundingClientRect();
+  const x = r.left + Math.round(r.width / 2);
+  const y0 = r.top + Math.round(r.height / 2);
+  const mk = (y) => new w.Touch({ identifier: 1, target: b, clientX: x, clientY: y, pageX: x, pageY: y, screenX: x, screenY: y, radiusX: 8, radiusY: 8, force: 1 });
+  const send = (type, touches) => b.dispatchEvent(new w.TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches, targetTouches: touches, changedTouches: touches }));
+  const stageBefore = w.eval("stage");
+  const scrollBefore = b.scrollTop;
+  const sign = dir === "up" ? -1 : 1;
+  const prevented = [];
+  send("touchstart", [mk(y0)]);
+  for (let i = 1; i <= 6; i++) {
+    const ev = new w.TouchEvent("touchmove", { bubbles: true, cancelable: true, composed: true, touches: [mk(y0 + sign * i * 24)], targetTouches: [mk(y0 + sign * i * 24)], changedTouches: [mk(y0 + sign * i * 24)] });
+    b.dispatchEvent(ev);
+    prevented.push(ev.defaultPrevented);
+    if (!ev.defaultPrevented && i === 3) { b.scrollTop = b.scrollTop + 72; }   // 실제 브라우저가 하는 스크롤을 대신 반영
+  }
+  send("touchend", []);
+  return { dir, stageBefore, stageAfter: w.eval("stage"), openAfter: d.getElementById("sheet").classList.contains("open"),
+           scrollBefore, scrollAfter: b.scrollTop, prevented };
+};
+
+document.getElementById("btnMetrics").onclick = () => log({ f0: metrics("f0"), f1: metrics("f1") });
+document.getElementById("btnSwipeUp").onclick = () => log(window.__swipe("f0", "up"));
+document.getElementById("btnSwipeDown").onclick = () => log(window.__swipe("f0", "down"));
+document.getElementById("btnScrollThenDown").onclick = () => {
+  const d = doc("f0");
+  d.getElementById("sheetBody").scrollTop = 300;
+  log(window.__swipe("f0", "down"));
+};
+document.getElementById("btnAll").onclick = () => log({ f0: metrics("f0"), f1: metrics("f1") });
+document.getElementById("btnOpen0").onclick = () => log(window.__pinPos("f0"));
+</script>
+</body>
+</html>

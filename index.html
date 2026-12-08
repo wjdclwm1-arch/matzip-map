@@ -362,7 +362,7 @@
   .addr-copy { flex: 0 0 auto; border: 1px solid var(--line); background: var(--bg); color: var(--sub); border-radius: 7px; padding: 1px 7px; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
   .summary { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink); opacity: .72; line-height: 1.5; }
 
-  .sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px 16px 22px; }
+  .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px 16px 22px; }
 
   .live { display: flex; align-items: center; gap: 7px; margin-bottom: 14px; padding: 10px 13px; border-radius: 12px; background: var(--card); font-size: 12.5px; font-weight: 650; color: var(--ink); line-height: 1.45; }
   .live.warn { background: var(--warn-soft); color: var(--warn); }
@@ -519,7 +519,7 @@
   .zoombadge { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 62px); transform: translate(-50%, -6px); z-index: 7; padding: 6px 13px; border-radius: 999px; background: rgba(17,24,39,.86); color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: -.01em; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
   .zoombadge.show { opacity: 1; transform: translate(-50%, 0); }
   .sheet-fade { position: absolute; left: 0; right: 0; bottom: 60px; height: 36px; pointer-events: none; opacity: 0; transition: opacity .18s; background: linear-gradient(to bottom, rgba(255,255,255,0), var(--card)); }
-  .sheet.more .sheet-fade { opacity: 1; }
+  .sheet.fade-on .sheet-fade { opacity: 1; }
   body .pin.sel { transform: translateY(-3px) scale(1.12); z-index: 3; }
   body .pin.sel .pbadge { border-color: var(--ink); box-shadow: 0 0 0 3px #fff, 0 6px 16px rgba(15,23,42,.35); }
   body .pin.sel .pname { font-weight: 850; }
@@ -1038,7 +1038,7 @@ function lsGet(key, fallback) {
 }
 function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 저장 불가 시 무시 */ } }
 /* 짧은 진동 손맛(지원 기기만) */
-function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 14); } catch (e) { /* 무시 */ } }
+function buzz(ms) { try { if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(ms || 14); } catch (e) { /* 무시 */ } }
 
 const SAVED = new Set((lsGet(K.saved, []) || []).map(Number));
 const VISITED = new Set((lsGet(K.visited, []) || []).map(Number));
@@ -1674,7 +1674,7 @@ function updateSheetFade() {
   /* 높이 애니메이션 중(clientHeight가 순간적으로 커지는 구간)에도 흔들리지 않도록
      '기본 높이보다 내용이 긴가'로 판단한다. 사용자가 스크롤해 맨 아래에 닿았을 때만 숨긴다. */
   const longContent = b.scrollHeight > sheetMetrics().peek - 140;
-  s.classList.toggle("more", longContent && !atBottom);
+  s.classList.toggle("fade-on", longContent && !atBottom);
 }
 
 function drawRadius() {
@@ -2761,7 +2761,7 @@ function attachMapZoomGesture() {
     clearTimeout(badgeTimer);
     badgeTimer = setTimeout(() => badge.classList.remove("show"), 620);
   };
-  const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* 무시 */ } };
+  const buzz = (ms) => { try { if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(ms); } catch (e) { /* 무시 */ } };
   /* 카카오맵 레벨을 부드럽게 한 단계 바꾼다(anchor: 손가락/지도 중심) */
   const setLevelSoft = (target, anchor) => {
     const lv = Math.max(LV_MIN, Math.min(LV_MAX, Math.round(target)));
