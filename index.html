@@ -714,7 +714,7 @@
         <button class="mchip" data-flag="freeParking" aria-pressed="false">주차무료</button>
         <button class="mchip" data-flag="togo" aria-pressed="false">포장·배달</button>
         <button class="mchip" data-flag="localOnly" aria-pressed="false">로컬단독</button>
-        <button class="mchip" data-flag="adClean" aria-pressed="false">광고청정</button>
+        <button class="mchip" data-flag="adClean" aria-pressed="false">광고 표기 없음</button>
         <button class="mchip" data-flag="hideVisited" aria-pressed="false">안 가본 곳만</button>
         <button class="mchip" id="mpInView" aria-pressed="false">🗺️ 이 화면 안만</button>
       </div>
@@ -1547,7 +1547,7 @@ function activeFilterCount() {
   if (SIT.size) n++;
   return n;
 }
-const FLAG_LABEL = { freeParking: "주차무료", togo: "포장·배달", solo: "혼밥", group: "단체·가족", localOnly: "로컬단독", adClean: "광고청정", hideVisited: "가본곳 제외" };
+const FLAG_LABEL = { freeParking: "주차무료", togo: "포장·배달", solo: "혼밥", group: "단체·가족", localOnly: "로컬단독", adClean: "광고 표기 없음", hideVisited: "가본곳 제외" };
 function activeLabels() {
   const arr = [];
   if (CURRENT_CAT !== "전체") arr.push(CURRENT_CAT);
