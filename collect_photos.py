@@ -59,6 +59,70 @@ BLACKLIST_HOST = [
     "shop", "shopping", "gmarket", "11st", "coupang", "auction", "interpark",
     "tmon", "wemakeprice", "ssg", "lotteon", "emart", "alba", "jobkorea",
     "saramin", "worknet", "indeed", "www.diningcode.com",
+    # 2026-12-08 추가: 핀터레스트·무료 스톡·펀딩·커뮤니티·유튜브 채널아트는
+    # 음식점 사진이 아닌 그림·인물·상품 사진이 섞여 들어온다.
+    "pinimg.com", "pinterest", "pexels.com", "unsplash.com", "pixabay",
+    "wadiz.kr", "ruliweb.com", "ezmember.co.kr", "namu.wiki",
+    "googleusercontent.com", "ytimg.com", "dcinside", "clien.net",
+]
+
+# ---------------------------------------------------------------------------
+# 2026-12-08 추가: 음식점이 아닌 업종·홍보물·인물 사진을 제목 단계에서 거른다.
+#   (휴대폰 매장 사진이 섞인 원인은 아래 두 가지였다.
+#    ① 제목에 지역명(예: '원주')만 있어도 통과시키던 조건
+#    ② '휴대폰성지'처럼 다른 업종 낱말을 막는 규칙이 없던 점)
+NONFOOD_TITLE = [
+    # 휴대폰·통신
+    "휴대폰", "핸드폰", "휴대전화", "스마트폰", "휴대기기", "대리점", "직영점",
+    "통신사", "알뜰폰", "자급제", "개통", "요금제", "공시지원", "성지", "아이폰",
+    "갤럭시", "lg유플러스", "유플러스", "skt", "lgu", "폰마트", "폰매장",
+    # 병원·약국
+    "병원", "의원", "한의원", "치과", "약국", "정형외과", "내과", "피부과",
+    "안과", "이비인후과", "산부인과", "소아과", "한방", "진료", "검진", "요양",
+    # 부동산·주거
+    "부동산", "원룸", "투룸", "오피스텔", "아파트", "모델하우스", "분양",
+    "임대", "전세", "월세", "매물", "공인중개",
+    # 미용·뷰티
+    "미용실", "헤어샵", "헤어살롱", "네일", "왁싱", "에스테틱", "피부관리",
+    "속눈썹", "반영구", "타투", "이발",
+    # 자동차·정비
+    "자동차", "정비소", "카센터", "렌트카", "렌터카", "타이어", "판금", "도색",
+    # 교육·학원
+    "학원", "공부방", "교습소", "과외", "독서실", "스터디카페",
+    # 숙박·관광시설
+    "호텔", "리조트", "펜션", "풀빌라", "모텔", "게스트하우스", "객실",
+    "스키장", "워터파크", "캠핑장", "글램핑",
+    # 판매·생활 서비스
+    "마트", "편의점", "슈퍼마켓", "아울렛", "이삿짐", "이사짐", "청소업체",
+    "인테리어", "가구점", "침구", "다이소", "무인매장", "코인노래방", "노래방",
+    "피시방", "pc방", "헬스장", "요가", "필라테스", "사우나", "찜질방",
+    "장례", "상조", "은행", "보험", "세무", "법무", "노무",
+    # 홍보물·방송·인물 사진
+    "캡처", "스크린샷", "방송", "콘서트", "팬미팅", "아이돌", "화보", "셀카",
+    "증명사진", "주민센터", "공지사항", "안내문", "모집안내", "이벤트안내",
+    "당첨자", "리뷰이벤트", "설문", "앱다운", "다운로드", "바로가기",
+]
+# 짧은 영문 낱말은 단어 단위로만 본다(예: 'kt'가 'market'에 걸리지 않게).
+SHORT_EN = {"kt", "lg", "pc", "sk", "skt", "u+"}
+
+# 2026-12-08 추가: 상호가 흔한 낱말(예: '투모로우')일 때 아이돌·연예·패션·부동산 글이 섞이므로
+#  제목에 음식·매장 낱말이 있거나, 음식점 정보를 다루는 호스트일 때만 채택한다.
+TRUSTED_HOST_PARTS = [
+    "pstatic.net", "siksinhot.com", "tripadvisor", "ezday.co.kr", "bluer.co.kr",
+    "diningcode", "d2uja84sd90jmv", "d12zq4w4guyljn", "yogiyo", "baemin",
+    "mangoplate", "siksin", "naver.me",
+]
+# 음식점 정보 페이지·예약 플랫폼 이미지 호스트: 블로그 글과 달리 해당 매장 페이지에서 바로 오는 사진
+PLACE_HOST_PARTS = [
+    "ldb-phinf", "naverbooking-phinf", "siksinhot.com", "tripadvisor", "ezday.co.kr",
+    "d2uja84sd90jmv", "d12zq4w4guyljn", "bluer.co.kr", "diningcode", "mangoplate",
+    "yogiyo", "baemin",
+]
+# 연예·패션·굿즈·부동산 등 음식점과 상관없는 글에 자주 나오는 낱말
+NOISE_TITLE = [
+    "멤버", "데뷔", "컴백", "웰컴백", "팬사인회", "팬미팅", "굿즈", "앨범",
+    "포스터", "나눔", "방청", "카테고리", "무신사", "카디건", "스웨터", "후드",
+    "보증금", "임대료", "평수", "매매가", "전세자금", "방구하기", "룸메이트",
 ]
 # 제목에 있으면 가점하는 음식·매장 키워드
 FOOD_WORDS = [
@@ -144,6 +208,33 @@ def other_branch(title, branch, full_name):
     return tokens - own
 
 
+def bad_title_word(title):
+    """제목에 음식점과 무관한 업종·홍보물 낱말이 있으면 그 낱말을 돌려준다."""
+    tnorm = norm(title)
+    tlower = clean_text(title).lower()
+    for kw in NONFOOD_TITLE:
+        k = kw.lower()
+        if k in SHORT_EN:
+            if re.search(rf"(?<![a-z0-9]){re.escape(k)}(?![a-z0-9])", tlower):
+                return kw
+        elif k in tnorm:
+            return kw
+    return None
+
+
+def image_available(url, timeout=10):
+    """이미지 주소가 실제로 열리는지 확인한다(깨진 사진 방지)."""
+    if not url or not url.startswith("https://"):
+        return False
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "Mozilla/5.0", "Range": "bytes=0-2048"})
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            return 200 <= res.status < 400
+    except Exception:
+        return False
+
+
 def score_item(it, core, branch, area, full_name=""):
     """채택할 사진이면 (점수, 후보 dict), 제외면 (0, None, 이유)를 돌려준다."""
     title = clean_text(it.get("title"))
@@ -161,6 +252,12 @@ def score_item(it, core, branch, area, full_name=""):
             if kw == "대표" and re.search(r"대표\s*메뉴", tnorm):
                 continue
             return 0, None, f"제외어 '{kw}'"
+    hit = bad_title_word(title)
+    if hit:
+        return 0, None, f"비음식점 낱말 '{hit}'"
+    for kw in NOISE_TITLE:
+        if kw in tnorm:
+            return 0, None, f"잡음 낱말 '{kw}'"
     for kw in BLACKLIST_HOST:
         if kw in lhost:
             return 0, None, f"제외 호스트 '{kw}'"
@@ -178,10 +275,22 @@ def score_item(it, core, branch, area, full_name=""):
     core_n = norm(core)
     branch_n = norm(branch)
     area_n = norm(area)
-    has_core = bool(core_n) and core_n in tnorm
+    # 매장명에 지역명이 섞여 있는 경우('달빛에구운고등어 원주')를 위해 지역명을 뺀 이름도 본다.
+    core_wo_area = norm(core.replace(area, "")) if area else ""
+    has_core = core_in_title(title, core, core_wo_area, area, branch)
     has_area = bool(area_n) and area_n in tnorm
-    if not (has_core or has_area):
-        return 0, None, "매장명·지역 불일치"
+    # 2026-12-08: 지역명만 겹치는 사진(예: '원주휴대폰성지 우산점')은 다른 가게 사진이므로
+    #              매장명이 제목에 없는 사진은 채택하지 않는다.
+    if not has_core:
+        return 0, None, "매장명 불일치"
+    # 음식·매장 낱말도 없고 신뢰 호스트도 아니면 연예·패션·부동산 글일 가능성이 크다.
+    if not any(kw in tnorm for kw in FOOD_WORDS) and not any(h in lhost for h in TRUSTED_HOST_PARTS):
+        return 0, None, "음식 관련 근거 없음"
+    # 상호가 흔한 낱말이면 다른 지역 같은 이름 매장·다른 업종이 섞이므로 지역명(또는 지점명)을 함께 요구한다.
+    # (매장 정보·예약 플랫폼 이미지는 해당 매장 페이지 사진이라 예외)
+    if (not has_area and not (branch_n and branch_n in tnorm)
+            and not any(h in lhost for h in PLACE_HOST_PARTS)):
+        return 0, None, "지역·지점 불일치"
 
     others = other_branch(title, branch, full_name or core)
     if others and branch:
@@ -236,6 +345,60 @@ def pick_photos(candidates, limit=PHOTOS_PER_PLACE):
         if len(chosen) >= limit:
             break
     return chosen[:limit]
+
+
+def core_in_title(title, core, core_wo_area, area="", branch=""):
+    """상호가 제목에 '한 낱말로' 들어 있는지 본다.
+
+    '디자인투모로우'(다른 업체), '투모로우앤컴퍼니', '투모로우짐'(헬스장)처럼
+    상호가 긴 다른 낱말 안에 붙어 있는 경우를 걸러낸다.
+    '달빛에구운고등어우산점'이나 '원주달빛에구운고등어'처럼 지점명·지역명이
+    붙은 경우는 살린다.
+    """
+    t = norm(title)
+    area_n = norm(area)
+    branch_n = norm(branch)
+    for c in (core, core_wo_area):
+        c = norm(c)
+        if len(c) < 2:
+            continue
+        start = 0
+        while True:
+            idx = t.find(c, start)
+            if idx < 0:
+                break
+            before = t[:idx]
+            prev = before[-1] if before else ""
+            before_ok = (not prev) or (not ("가" <= prev <= "힣"))
+            if not before_ok and area_n and before.endswith(area_n):
+                before_ok = True
+            after = t[idx + len(c):]
+            after_ok = (not after) or (not ("가" <= after[0] <= "힣"))
+            if not after_ok:
+                if branch_n and after.startswith(branch_n):
+                    after_ok = True
+                elif not branch_n and re.match(r"(?:본점|지점)", after):
+                    after_ok = True
+            if before_ok and after_ok:
+                return True
+            start = idx + 1
+    return False
+
+
+def pick_available(candidates, limit=PHOTOS_PER_PLACE):
+    """점수 순 후보 중 실제로 열리는 이미지만 골라 채운다(깨진 주소 제외)."""
+    tried = pick_photos(candidates, limit=limit + 4)
+    ok, broken = [], []
+    for c in tried:
+        if len(ok) >= limit:
+            break
+        if image_available(c["thumbnail"] or c["link"]):
+            ok.append(c)
+        else:
+            broken.append(c)
+    for c in broken:
+        print(f"      · 깨진 이미지 제외: {c['title'][:50]}")
+    return ok
 
 
 def collect(name, area):
@@ -300,7 +463,7 @@ def main():
         area = p.get("area") or "원주"
         try:
             cands = collect(name, area)
-            picked = pick_photos(cands)
+            picked = pick_available(cands) if not DRY_RUN else pick_photos(cands)
             if not picked:
                 print(f"  - {area} {name}: 조건에 맞는 사진 없음 (기존 사진 유지)")
                 continue
