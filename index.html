@@ -375,6 +375,9 @@
   /* v30: 점수 근거 패널은 상단 관심도 배지로만 연다 */
   .why-panel { margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; background: var(--bg); }
   .why-panel[hidden] { display: none; }
+  /* v31: 패널 맨 위 제목 + 안내 */
+  .why-title { margin: 0 0 4px; font-size: 13px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
+  .why-sub { margin: 0 0 9px; font-size: 11px; color: var(--sub); line-height: 1.5; word-break: keep-all; }
   .why-head, .why-facts { margin: 0 0 8px; font-size: 11.5px; color: var(--sub); line-height: 1.55; word-break: keep-all; }
   .why-warn { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; color: var(--warn); line-height: 1.5; }
   .part { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; padding: 7px 0; border-top: 1px solid var(--line); }
@@ -432,7 +435,7 @@
   .fact { display: flex; gap: 11px; align-items: flex-start; background: var(--card); border-radius: 12px; padding: 11px 13px; }
   .fact .ico { flex: 0 0 auto; font-size: 15px; line-height: 1.4; width: 20px; text-align: center; }
   .fact .k { flex: 0 0 auto; min-width: 46px; font-size: 12px; font-weight: 700; color: var(--sub); padding-top: 2px; }
-  .fact .v { font-size: 13px; line-height: 1.5; font-weight: 500; word-break: keep-all; }
+  .fact .v { font-size: 13px; line-height: 1.5; font-weight: 500; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
   .fact .v a { color: var(--accent); text-decoration: none; font-weight: 700; }
   .fact .v .v-sub { color: var(--sub); }
   /* 전화 행: 안심번호 배지와 번호를 한 줄에 가지런히 — 배지·번호 사이 간격을 고정하고 자간을 자연스럽게 */
@@ -477,6 +480,14 @@
   .memo-box { width: 100%; min-height: 62px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; padding: 10px 12px; line-height: 1.5; }
   .memo-box::placeholder { color: var(--sub); }
   .memo-note { font-size: 11px; color: var(--sub); margin-top: 5px; }
+  /* v31: 메모 저장 버튼 + 저장됨 표시 */
+  .memo-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .memo-foot .memo-note { flex: 1 1 auto; margin: 0; min-width: 0; }
+  .memo-saved { flex: 0 0 auto; font-size: 11.5px; font-weight: 750; color: var(--ok); white-space: nowrap; }
+  .memo-saved[hidden] { display: none; }
+  .memo-save { flex: 0 0 auto; border: 1px solid var(--line); background: var(--bg); color: var(--sub); border-radius: 9px; padding: 7px 14px; font: inherit; font-size: 12.5px; font-weight: 750; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+  .memo-save.dirty { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .memo-save:active { transform: translateY(1px); }
 
   .similar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .sim { text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 12px; padding: 11px 12px; cursor: pointer; }
@@ -837,6 +848,15 @@
       <p class="grid-src" id="photoSrc" hidden></p>
     </section>
 
+    <section class="sec vote-sec" id="voteSec">
+      <div class="sec-title">👍 이 매장, 다녀오셨나요?</div>
+      <div class="vote-row">
+        <button type="button" class="vote" id="voteUpBtn" data-vote="1" aria-pressed="false"><span aria-hidden="true">👍</span><span>가봤어요</span><b class="vc" id="voteUpCnt" hidden>0</b></button>
+        <button type="button" class="vote" id="voteDownBtn" data-vote="-1" aria-pressed="false"><span aria-hidden="true">👎</span><span>아쉬워요</span><b class="vc" id="voteDownCnt" hidden>0</b></button>
+      </div>
+      <p class="vote-note" id="voteNote">모든 사람에게 합산돼 보여요 · 취소는 두 번 빠르게 탭 (기기당 주 1회)</p>
+    </section>
+
     <section class="sec">
       <div class="sec-title">나만의 기록 <small>내 폰에만 저장</small></div>
       <div class="mine">
@@ -851,8 +871,12 @@
             </select>
           </span>
         </div>
-        <textarea class="memo-box" id="memoBox" maxlength="300" placeholder="나만의 한 줄 메모 (예: 사장님이 친절, 주차는 2시 전에)"></textarea>
-        <div class="memo-note" id="memoNote">이 메모는 내 폰(브라우저)에만 저장되고 서버로 보내지 않아요.</div>
+        <textarea class="memo-box" id="memoBox" maxlength="300" placeholder="나만의 한 줄 메모 (예: 사장님이 친절, 주차는 2시 전에)" aria-describedby="memoNote"></textarea>
+        <div class="memo-foot">
+          <div class="memo-note" id="memoNote">나만 보는 메모 · 내 폰(브라우저)에만 저장되고 서버로 보내지 않아요.</div>
+          <span class="memo-saved" id="memoSaved" role="status" aria-live="polite" hidden>저장됨 ✓</span>
+          <button type="button" class="memo-save" id="memoSaveBtn">저장</button>
+        </div>
         <div class="mine-row">
           <button class="toggle off" id="compareBtn" aria-pressed="false">⇄ 비교 담기</button>
           <button class="toggle off" id="hideBtn" aria-pressed="false">🙈 관심 없음</button>
@@ -863,14 +887,6 @@
     <section class="sec" id="simSec" hidden>
       <div class="sec-title">주변 다른 맛집</div>
       <div class="similar" id="similar"></div>
-    </section>
-
-    <section class="sec vote-sec" id="voteSec">
-      <div class="vote-row">
-        <button type="button" class="vote" id="voteUpBtn" data-vote="1" aria-pressed="false"><span aria-hidden="true">👍</span><span>가봤어요</span><b class="vc" id="voteUpCnt" hidden>0</b></button>
-        <button type="button" class="vote" id="voteDownBtn" data-vote="-1" aria-pressed="false"><span aria-hidden="true">👎</span><span>아쉬워요</span><b class="vc" id="voteDownCnt" hidden>0</b></button>
-      </div>
-      <p class="vote-note" id="voteNote">직접 다녀온 사람만 · 한 기기당 매장별 주 1회</p>
     </section>
 
     <section class="sec">
@@ -1094,6 +1110,14 @@ let VOTES = {};              // placeId → { up, down }
 let VOTES_OK = false;        // 집계를 실제로 불러왔는지(못 불러오면 숫자를 지어내지 않는다)
 let MY_VOTES = {};           // weekKey → { placeId: 1 | -1 } (localStorage)
 let RANK_REASON = "";        // '이 순위 이상해요'에서 고른 사유
+/* v31: 같은 버튼을 두 번 빠르게 탭하면 투표 취소 */
+const VOTE_TAP_MS = 400;                        // 더블탭으로 인정하는 간격
+let voteTap = { placeId: null, val: 0, at: 0 }; // 직전 탭 기록
+let voteTapLockUntil = 0;                       // 투표·취소 직후 따라오는 탭 무시
+/* v31: 나만의 메모 — 입력은 임시, '저장' 버튼으로 확정 */
+let MEMO_PLACE_ID = null;    // 지금 메모창에 떠 있는 매장 id
+let MEMO_DIRTY = false;      // 저장되지 않은 변경이 있는지
+let memoSavedTimer = null;
 const SIT = new Set();
 const CUISINES = ["한식", "고기·구이", "탕·찌개·국밥", "양식·파스타", "일식·중식", "분식", "빵·디저트"];
 const SIT_DEF = {
@@ -2155,7 +2179,11 @@ function openSheet(p, opts) {
   }
 
   $("visitedBtn").setAttribute("aria-pressed", String(VISITED.has(p.id)));
+  if (MEMO_PLACE_ID != null && MEMO_PLACE_ID !== p.id) flushMemo();
+  MEMO_PLACE_ID = p.id;
   $("memoBox").value = MEMOS[p.id] || "";
+  $("memoSaved").hidden = true;
+  updateMemoState();
   $("hideBtn").setAttribute("aria-pressed", String(HIDDEN.has(p.id)));
   $("compareBtn").setAttribute("aria-pressed", String(COMPARE.includes(p.id)));
   $("compareBtn").textContent = COMPARE.includes(p.id) ? "⇄ 비교에 담김" : "⇄ 비교 담기";
@@ -2239,6 +2267,7 @@ function setStage(s, animate) {
 }
 function closeSheet() {
   if (stage === "closed") return;
+  flushMemo();
   closeScoreTip(); closeBlogTip(); closeAdTip(); closeDeltaTip();
   setStage("closed");
   SELECTED = null;
@@ -2373,6 +2402,9 @@ function whyPanelHtml(p) {
   const low = p.lowData
     ? `<p class="why-warn">최근 90일 안에 확인된 관련 후기가 ${p.n90 != null ? p.n90 : p.sample}건뿐이라 점수 대신 '후기 부족'으로 표시해요. 아래는 점수 계산에 쓰인 실제 값이에요.</p>`
     : "";
+  /* v31: 패널 맨 위에 "왜 이 점수인가요?" 제목과 막대 설명 */
+  const whyTitle = `<div class="why-title">📊 왜 이 점수인가요?</div>`;
+  const whySub = `<p class="why-sub">막대는 100점 만점 <b>실속 관심도</b>를 이루는 항목별 점수예요 · 막대가 길수록 그 항목에서 높은 점수를 받았어요.</p>`;
   if (!d) {
     const bits = [];
     if (num(sp.recent7) != null) bits.push(`최근 7일 후기 ${fmtPt(sp.recent7)}건`);
@@ -2380,7 +2412,7 @@ function whyPanelHtml(p) {
     if (num(sp.sat_pct) != null || num(sp.comp_pct) != null) bits.push(`만족 ${fmtPt(sp.sat_pct) || 0}% · 불만 ${fmtPt(sp.comp_pct) || 0}%`);
     if (num(sp.ad_pct) != null) bits.push(`광고 ${fmtPt(sp.ad_pct)}%`);
     if (num(sp.pattern_pct) != null) bits.push(`비슷한 제목 ${fmtPt(sp.pattern_pct)}%`);
-    return `${low}<p class="why-head">항목별 점수는 매일 새벽 3시 갱신 때 함께 저장돼요. 그때까지는 실제로 확인된 값만 보여드릴게요.</p>`
+    return `${whyTitle}${low}<p class="why-head">항목별 점수는 매일 새벽 3시 갱신 때 함께 저장돼요. 그때까지는 실제로 확인된 값만 보여드릴게요.</p>`
       + (bits.length ? `<p class="why-facts">${bits.join(" · ")}</p>` : "") + reportBtn;
   }
   const rows = [];
@@ -2407,7 +2439,7 @@ function whyPanelHtml(p) {
   const totalLine = damp < 1
     ? `항목 합계 ${fmtPt(total)}점 → 표본 ${n}건 보정(×${damp.toFixed(2)}) → <b>${scoreTxt}</b>`
     : `항목 합계 ${fmtPt(total)}점 → <b>${scoreTxt}</b>`;
-  return `${low}${rows.join("")}<div class="why-total">${totalLine}</div>`
+  return `${whyTitle}${whySub}${low}${rows.join("")}<div class="why-total">${totalLine}</div>`
     + `<p class="why-src">출처: 네이버 블로그 검색 결과 · 데이터랩 검색어 트렌드 · 매일 새벽 3시 갱신</p>${reportBtn}`;
 }
 
@@ -2469,8 +2501,8 @@ function renderVoteBar(p) {
   set("voteUpBtn", "voteUpCnt", v.up, 1);
   set("voteDownBtn", "voteDownCnt", v.down, -1);
   $("voteNote").textContent = mine
-    ? (mine > 0 ? "이번 주에 '가봤어요'로 남겼어요 · 다음 주에 다시 고를 수 있어요" : "이번 주에 '아쉬워요'로 남겼어요 · 다음 주에 다시 고를 수 있어요")
-    : "직접 다녀온 사람만 · 한 기기당 매장별 주 1회";
+    ? (mine > 0 ? "이번 주에 '가봤어요'로 남겼어요 · 취소는 두 번 빠르게 탭" : "이번 주에 '아쉬워요'로 남겼어요 · 취소는 두 번 빠르게 탭")
+    : "모든 사람에게 합산돼 보여요 · 취소는 두 번 빠르게 탭 (기기당 주 1회)";
 }
 async function loadVotes() {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
@@ -2497,11 +2529,7 @@ async function castVote(val) {
   if (!p || !val) return;
   const wk = weekKey();
   const mine = MY_VOTES[wk] || (MY_VOTES[wk] = {});
-  if (mine[p.id]) {
-    buzz(10);
-    toast(mine[p.id] === val ? "이번 주에 이미 투표했어요" : "이번 주에는 한 번만 투표할 수 있어요 · 다음 주에 바꿀 수 있어요");
-    return;
-  }
+  if (mine[p.id]) { onVoteTap(val); return; }
   [$("voteUpBtn"), $("voteDownBtn")].forEach((b) => { if (b) b.disabled = true; });
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/place_votes`, {
@@ -2529,8 +2557,94 @@ async function castVote(val) {
     console.warn("투표 저장 실패", e);
     toast("투표를 보내지 못했어요 · 잠시 뒤 다시 시도해 주세요");
   }
+  /* 방금 누른 탭이 바로 두 번째 탭으로 잡혀 표가 취소되지 않도록 잠깐 잠근다 */
+  voteTap = { placeId: p.id, val: 0, at: 0 };
+  voteTapLockUntil = Date.now() + 700;
   renderVoteBar(p);
 }
+
+/* v31: 이미 남긴 표를 같은 버튼으로 두 번 빠르게 탭하면 취소 */
+async function cancelVote(val) {
+  const p = SELECTED;
+  if (!p || !val) return;
+  const wk = weekKey();
+  const mine = MY_VOTES[wk] || {};
+  if (mine[p.id] !== val) return;
+  [$("voteUpBtn"), $("voteDownBtn")].forEach((b) => { if (b) b.disabled = true; });
+  let ok = false, removed = null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/unvote_place`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_place_id: Number(p.id), p_client_id: clientId(), p_week_key: wk })
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    removed = await res.json().catch(() => null);
+    ok = true;
+  } catch (e) {
+    console.warn("투표 취소 실패", e);
+  }
+  if (ok) {
+    delete mine[p.id];
+    MY_VOTES[wk] = mine;
+    lsSet(K.votes, MY_VOTES);
+    if (VOTES_OK) {
+      const c = VOTES[p.id] || (VOTES[p.id] = { up: 0, down: 0 });
+      if (val > 0) c.up = Math.max(0, c.up - 1); else c.down = Math.max(0, c.down - 1);
+    }
+    buzz(22);
+    toast(removed === 0 ? "이미 취소된 표예요" : "투표를 취소했어요 · 다시 고를 수 있어요");
+  } else {
+    toast("취소를 보내지 못했어요 · 잠시 뒤 다시 시도해 주세요");
+  }
+  voteTap = { placeId: p.id, val: 0, at: 0 };
+  voteTapLockUntil = Date.now() + 500;
+  renderVoteBar(p);
+}
+
+/* 탭 처리: 투표 전 → 투표, 투표 후 같은 버튼 두 번 빠르게(400ms) → 취소 */
+function onVoteTap(val) {
+  const p = SELECTED;
+  if (!p || !val) return;
+  const now = Date.now();
+  if (now < voteTapLockUntil) return;               // 투표·취소 직후의 따라오는 탭은 무시
+  const mine = (MY_VOTES[weekKey()] || {})[p.id];
+  if (!mine) { castVote(val); return; }
+  const sameBtn = mine === val;
+  const isDouble = voteTap.placeId === p.id && voteTap.val === val && (now - voteTap.at) <= VOTE_TAP_MS;
+  if (sameBtn && isDouble) { cancelVote(val); return; }
+  voteTap = { placeId: p.id, val, at: now };
+  buzz(8);
+  toast(sameBtn
+    ? "취소하려면 두 번 빠르게 눌러주세요"
+    : "이번 주에는 이 매장에 한 번만 투표할 수 있어요 · 남긴 표를 취소하려면 그 버튼을 두 번 빠르게 눌러주세요");
+}
+
+/* v31: 나만의 메모 저장 — 입력은 임시값, '저장' 버튼·시트 닫기·매장 전환에서 확정 */
+function memoFieldValue() { const b = $("memoBox"); return b ? b.value : ""; }
+function updateMemoState() {
+  MEMO_DIRTY = MEMO_PLACE_ID != null && memoFieldValue() !== (MEMOS[MEMO_PLACE_ID] || "");
+  const b = $("memoSaveBtn");
+  if (b) b.classList.toggle("dirty", MEMO_DIRTY);
+}
+function showMemoSaved() {
+  const s = $("memoSaved");
+  if (!s) return;
+  s.hidden = false;
+  if (memoSavedTimer) clearTimeout(memoSavedTimer);
+  memoSavedTimer = setTimeout(() => { s.hidden = true; }, 2400);
+}
+function saveMemo(opts) {
+  const id = MEMO_PLACE_ID;
+  if (id == null) return;
+  const raw = memoFieldValue();
+  if (raw.trim()) MEMOS[id] = raw; else delete MEMOS[id];
+  lsSet(K.memo, MEMOS);
+  updateMemoState();
+  if (opts && opts.toast) { buzz(12); toast("메모가 저장됐어요"); showMemoSaved(); }
+  else if (opts && opts.badge) showMemoSaved();
+}
+function flushMemo() { if (MEMO_DIRTY) saveMemo({ badge: true }); }
 
 /* ===== 10. 사진 라이트박스 ===== */
 let lbIndex = 0, lbPhotos = [];
@@ -3453,12 +3567,12 @@ function init() {
     if (VIEW_LIST || F.hideVisited) applyFilter({ silent: true });
     toast(VISITED.has(SELECTED.id) ? "가봄으로 표시했어요" : "가봄 표시를 지웠어요");
   });
-  $("memoBox").addEventListener("input", () => {
-    if (!SELECTED) return;
-    const v = $("memoBox").value.trim();
-    if (v) MEMOS[SELECTED.id] = $("memoBox").value; else delete MEMOS[SELECTED.id];
-    lsSet(K.memo, MEMOS);
+  $("memoBox").addEventListener("input", updateMemoState);
+  $("memoSaveBtn").addEventListener("click", () => {
+    if (MEMO_PLACE_ID == null) return;
+    saveMemo({ toast: true });
   });
+  window.addEventListener("pagehide", flushMemo);
   $("folderSel").addEventListener("change", () => {
     if (!SELECTED) return;
     FOLDERS_MAP[SELECTED.id] = $("folderSel").value;
@@ -3503,8 +3617,8 @@ function init() {
       $("whyPanel").querySelectorAll(".rchip").forEach((c) => c.setAttribute("aria-pressed", "false"));
     }
   });
-  $("voteUpBtn").addEventListener("click", () => castVote(1));
-  $("voteDownBtn").addEventListener("click", () => castVote(-1));
+  $("voteUpBtn").addEventListener("click", () => onVoteTap(1));
+  $("voteDownBtn").addEventListener("click", () => onVoteTap(-1));
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#scoreBadge") && !e.target.closest("#scoreTip")) closeScoreTip();
     if (!e.target.closest("#deltaBadge") && !e.target.closest("#deltaTip")) closeDeltaTip();

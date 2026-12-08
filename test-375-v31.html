@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px · v31 투표 위치·더블탭 취소·메모 저장 버튼·점수 패널 제목·주차 안내</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1200px; color: #8f9; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab" id="lab">① 375×812 · 라이브 지도 (v31)</div><iframe id="f0"></iframe></div>
+</div>
+<pre id="out">loading…</pre>
+<script>
+/* v31 확인 하네스: 투표 위치(사진 바로 아래)·안내 문구·더블탭 취소·메모 저장 버튼·점수 패널 제목·주차 줄바꿈 */
+const q = new URLSearchParams(location.search);
+const f0 = document.getElementById("f0");
+const out = document.getElementById("out");
+const wErrors = [];
+const cErrors = [];
+const origErr = console.error;
+console.error = function (...a) { try { cErrors.push(a.map((x) => (x && x.message) || String(x)).join(" ")); } catch (e) {} return origErr.apply(console, a); };
+window.addEventListener("error", (e) => wErrors.push("parent error: " + (e.message || e.type)));
+f0.src = "./index.html?v=31&r=" + Date.now() + (q.get("place") ? "&place=" + encodeURIComponent(q.get("place")) : "");
+
+f0.addEventListener("load", () => {
+  let w;
+  try { w = f0.contentWindow; } catch (e) { return; }
+  w.addEventListener("error", (e) => wErrors.push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => wErrors.push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+  try {
+    const oc = w.console;
+    ["error", "warn"].forEach((k) => {
+      const orig = oc[k].bind(oc);
+      oc[k] = function (...a) { try { cErrors.push(k + ": " + a.map((x) => (x && x.message) || String(x)).join(" ")); } catch (e) {} return orig(...a); };
+    });
+  } catch (e) {}
+});
+
+const r1 = (n) => +Number(n).toFixed(1);
+const frameOffset = () => { const b = f0.getBoundingClientRect(); return { left: r1(b.left), top: r1(b.top), w: r1(b.width), h: r1(b.height) }; };
+window.__frameBox = () => frameOffset();
+
+window.__state = () => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const off = frameOffset();
+  const big = (b) => ({ x: r1(off.left + b.left), y: r1(off.top + b.top), cx: r1(off.left + b.left + b.width / 2), cy: r1(off.top + b.top + b.height / 2), w: r1(b.width), h: r1(b.height) });
+  const el = (id) => d.getElementById(id);
+  const body = el("sheetBody");
+  const memo = el("memoBox"), save = el("memoSaveBtn"), saved = el("memoSaved");
+  const why = el("whyPanel");
+  const vote = el("voteSec");
+  return {
+    vw: w.innerWidth, vh: w.innerHeight,
+    scrollW: d.documentElement.scrollWidth,
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    places: (w.PLACES || []).length,
+    sheetOpen: el("sheet").classList.contains("open"),
+    sheetName: (el("sName") || {}).textContent,
+    secOrder: [...d.querySelectorAll("#sheetBody > .sec")].map((s) => {
+      const t = s.querySelector(".sec-title");
+      return t ? t.textContent.replace(/\s+/g, " ").trim() : (s.id || "?");
+    }),
+    vote: vote ? {
+      rect: big(vote.getBoundingClientRect()),
+      upPressed: el("voteUpBtn").getAttribute("aria-pressed"),
+      upText: el("voteUpBtn").innerText.replace(/\s+/g, " ").trim(),
+      note: (el("voteNote") || {}).textContent,
+      noteLines: el("voteNote") ? Math.round(el("voteNote").getBoundingClientRect().height / 17) : null
+    } : null,
+    memo: memo ? {
+      value: memo.value,
+      dirty: save ? save.classList.contains("dirty") : null,
+      saveText: save ? save.textContent.trim() : null,
+      savedHidden: saved ? saved.hidden : null,
+      stored: (() => { try { return JSON.parse(w.localStorage.getItem("matzip.memo.v1") || "{}"); } catch (e) { return null; } })()
+    } : null,
+    why: why ? {
+      hidden: why.hidden,
+      title: (why.querySelector(".why-title") || {}).textContent || null,
+      sub: (why.querySelector(".why-sub") || {}).textContent || null,
+      firstPartTop: why.querySelector(".part") ? big(why.querySelector(".part").getBoundingClientRect()).y : null,
+      titleTop: why.querySelector(".why-title") ? big(why.querySelector(".why-title").getBoundingClientRect()).y : null
+    } : null,
+    parking: (() => {
+      const facts = [...d.querySelectorAll("#facts .fact")];
+      const row = facts.find((r) => (r.querySelector(".k") || {}).textContent === "주차");
+      if (!row) return null;
+      const v = row.querySelector(".v");
+      const b = v.getBoundingClientRect();
+      return {
+        text: v.innerText, len: v.innerText.length,
+        rect: big(b),
+        scrollW: v.scrollWidth, clientW: v.clientWidth,
+        overflowX: v.scrollWidth > v.clientWidth + 1,
+        lineCount: Math.round(b.height / 19.5),
+        raw: (w.SELECTED || {}).parking
+      };
+    })(),
+    myVotes: (() => { try { return JSON.parse(w.localStorage.getItem("matzip.votes.v1") || "{}"); } catch (e) { return null; } })(),
+    votes: (w.VOTES || null),
+    toast: (el("toast") || {}).textContent,
+    bodyScrollTop: body ? Math.round(body.scrollTop) : null,
+    errors: [...wErrors, ...cErrors].filter((m) => !/ResizeObserver/i.test(m)).slice(0, 10)
+  };
+};
+
+window.__scrollTo = (id) => {
+  const d = f0.contentDocument;
+  const body = d.getElementById("sheetBody"), t = d.getElementById(id);
+  if (!body || !t) return "missing " + id;
+  const top = t.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+  body.scrollTo({ top: Math.max(0, top - 6), behavior: "auto" });
+  return { scrollTop: Math.round(body.scrollTop), targetTop: Math.round(top) };
+};
+
+window.__openPlace = (name) => {
+  const w = f0.contentWindow;
+  if (!w || !w.PLACES) return "no places";
+  const p = w.PLACES.find((x) => (x.name || "").includes(name));
+  if (!p) return "not found: " + name;
+  try { w.focusPlace(p); return "opened " + p.name + " (" + p.id + ")"; } catch (e) { return "err " + e.message; }
+};
+
+/* 실제 탭과 같은 click 이벤트를 n번, gap ms 간격으로 보낸다(더블탭 타이밍 확인용) */
+window.__voteTap = (which, n, gap) => {
+  const d = f0.contentDocument;
+  const b = d.getElementById(which === "down" ? "voteDownBtn" : "voteUpBtn");
+  if (!b) return "missing";
+  const times = [];
+  let i = 0;
+  return new Promise((res) => {
+    const fire = () => {
+      times.push(Date.now());
+      b.click();
+      i++;
+      if (i < n) setTimeout(fire, gap || 120);
+      else setTimeout(() => res({ taps: times.length, gaps: times.slice(1).map((t, k) => t - times[k]) }), 900);
+    };
+    fire();
+  });
+};
+
+window.__paint = () => { try { out.textContent = JSON.stringify(window.__state(), null, 1); } catch (e) { out.textContent = "err " + e.message; } };
+
+(async () => {
+  for (let i = 0; i < 150; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try { if (f0.contentDocument && f0.contentDocument.querySelector(".pin")) break; } catch (e) {}
+  }
+  window.__paint();
+  setInterval(window.__paint, 1500);
+})();
+</script>
+</body>
+</html>
