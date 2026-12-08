@@ -53,7 +53,7 @@ window.__state = () => {
     vw: w.innerWidth, vh: w.innerHeight,
     scrollW: d.documentElement.scrollWidth,
     hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
-    places: (w.PLACES || []).length,
+    places: (w.__matzip ? f0.contentDocument.querySelectorAll(".pin").length : 0),
     sheetOpen: el("sheet").classList.contains("open"),
     sheetName: (el("sName") || {}).textContent,
     sheetH: r1(el("sheet").getBoundingClientRect().height),
@@ -99,15 +99,23 @@ window.__statusGroups = async () => {
   return { now: new Date().toString(), total: rows.length, groups: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, { n: v.length, first: v.slice(0, 5) }])) };
 };
 
-window.__openById = (id) => {
-  const w = f0.contentWindow;
-  if (!w || !w.PLACES) return "not ready";
-  const p = w.PLACES.find((x) => x.id === Number(id));
-  if (!p) return "no place " + id;
-  w.map.setLevel(Math.min(w.map.getLevel(), 4));
-  w.focusPlace(p);
-  return "opened " + p.name;
+window.__openPlace = (q) => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  if (!w || !w.openSearch) return "not ready";
+  try {
+    w.openSearch();
+    const inp = d.getElementById("searchInput");
+    inp.value = q;
+    inp.dispatchEvent(new w.Event("input", { bubbles: true }));
+    const row = d.querySelector("#searchDrop .sd-row");
+    if (!row) return "no hit: " + q;
+    const label = row.innerText.replace(/\s+/g, " ").trim();
+    row.click();
+    return "opened " + label;
+  } catch (e) { return "err " + e.message; }
 };
+
+window.__pins = () => f0.contentDocument.querySelectorAll(".pin").length;
 
 window.__tapBadge = () => {
   const d = f0.contentDocument;
