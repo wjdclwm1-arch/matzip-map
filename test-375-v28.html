@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px 최대 확대 클러스터 → 겹친 매장 목록 확인 · v28</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; color: #8f9; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1200px; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab" id="lab">① 375×812 · 라이브 지도</div><iframe id="f0"></iframe></div>
+</div>
+<pre id="out">loading…</pre>
+<script>
+/* 375×812 프레임에 라이브 index.html 을 띄우고, 최대 확대에서 클러스터를 눌러
+   겹친 매장 목록이 열리는지 확인하는 테스트 하네스.
+   - 같은 출처라 부모에서 iframe 문서를 읽을 수 있다(읽기 전용 확인용).
+   - 탭은 브라우저 도구로 실제 화면 좌표를 눌러 한다. */
+const q = new URLSearchParams(location.search);
+const f0 = document.getElementById("f0");
+const out = document.getElementById("out");
+const errors = [];
+f0.src = "./index.html?v=28&r=" + Date.now() + (q.get("place") ? "&place=" + encodeURIComponent(q.get("place")) : "");
+
+f0.addEventListener("load", () => {
+  let w;
+  try { w = f0.contentWindow; } catch (e) { return; }
+  w.addEventListener("error", (e) => errors.push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => errors.push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+});
+
+const r1 = (n) => +Number(n).toFixed(1);
+const frameOffset = () => {
+  const b = f0.getBoundingClientRect();
+  return { left: r1(b.left), top: r1(b.top) };
+};
+
+/* 클러스터/목록/지도 레벨 상태 읽기 */
+window.__state = () => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const off = frameOffset();
+  const big = (b) => ({ x: r1(off.left + b.left), y: r1(off.top + b.top), cx: r1(off.left + b.left + b.width / 2), cy: r1(off.top + b.top + b.height / 2), w: r1(b.width), h: r1(b.height) });
+  let level = null;
+  try { level = w.eval("typeof map !== 'undefined' && map ? map.getLevel() : null"); } catch (e) {}
+  const clusters = [...d.querySelectorAll(".cluster")].map((el) => ({
+    n: el.textContent.trim(),
+    listable: el.classList.contains("listable"),
+    aria: el.getAttribute("aria-label"),
+    title: el.getAttribute("title"),
+    ...big(el.getBoundingClientRect())
+  }));
+  const pins = [...d.querySelectorAll(".pin")].length;
+  const clist = d.getElementById("clist");
+  const sheet = d.getElementById("sheet");
+  return {
+    level,
+    vw: w.innerWidth, vh: w.innerHeight,
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    scrollW: d.documentElement.scrollWidth,
+    clusters, pins,
+    clist: {
+      hidden: clist ? clist.hidden : null,
+      title: (d.getElementById("clistTitle") || {}).textContent,
+      rows: [...(d.getElementById("clistBody") || { children: [] }).children].map((b) => b.textContent.replace(/\s+/g, " ").trim()),
+      rect: clist ? big(clist.getBoundingClientRect()) : null
+    },
+    sheetOpen: sheet ? sheet.classList.contains("open") : null,
+    sheetName: (d.getElementById("sName") || {}).textContent,
+    zoomInDisabled: (d.getElementById("zoomIn") || {}).disabled,
+    errors: errors.filter((m) => !/ResizeObserver/i.test(m)).slice(0, 6)
+  };
+};
+
+/* 지도/매장 로딩 대기 후 상태 표시 */
+(async () => {
+  for (let i = 0; i < 100; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try { if (f0.contentDocument && f0.contentDocument.querySelector(".pin")) break; } catch (e) {}
+  }
+  const paint = () => {
+    try { out.textContent = JSON.stringify(window.__state(), null, 1); } catch (e) { out.textContent = "err " + e.message; }
+  };
+  paint();
+  setInterval(paint, 1500);
+})();
+</script>
+</body>
+</html>
