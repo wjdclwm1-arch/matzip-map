@@ -464,6 +464,10 @@
   /* 안심번호(050 계열) 표시: 번호 앞에 붙는 작은 라벨. tel: 링크는 번호 그대로 둔다 */
   .fact .v .safe-num { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--sub); font-size: 11px; font-weight: 750; line-height: 1; letter-spacing: 0; white-space: nowrap; }
   .fact-report { border: 0; background: none; padding: 0; margin: 0 0 0 3px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  /* v36: 전화번호가 없는 매장 — 안내 아래 카카오맵·네이버지도로 바로 가는 링크 줄 */
+  .fact .v .map-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 5px; }
+  .fact .v .map-links a { font-size: 12.5px; font-weight: 700; color: var(--accent); text-decoration: none; white-space: nowrap; }
+  .fact .v .map-links .fact-report { margin-left: 0; }
   /* v32: 긴 안내문(주차 등)은 2줄까지만 보이고 '더보기'로 펼친다 — 전화·정류장·편의 정보가 아래로 밀려 가려지지 않게 */
   .fact .v { flex: 1 1 auto; min-width: 0; }
   .fact .v .vtxt { display: block; }
@@ -527,8 +531,6 @@
   .actions { flex: 0 0 auto; display: flex; gap: 7px; padding: 7px 12px 8px; border-top: 1px solid var(--line); background: var(--bg); }
   .btn { flex: 1; text-align: center; text-decoration: none; font: inherit; font-size: 13.5px; font-weight: 700; padding: 9px 0; border-radius: 10px; border: 1px solid var(--line); color: var(--ink); background: var(--bg); cursor: pointer; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  /* v33: 전화번호가 없는 매장은 하단 전화 버튼을 흐리게 '번호 없음'으로 둔다 */
-  .btn.primary.off { background: var(--card); border-color: var(--line); color: var(--sub); cursor: not-allowed; }
   .btn[disabled] { opacity: .45; }
   .btn.ghost { flex: 0 0 auto; padding: 9px 14px; }
   .btn[hidden] { display: none; }
@@ -2213,18 +2215,25 @@ function openSheet(p, opts) {
   updateSaveBtn(p);
 
   const call = $("callBtn");
-  if (p.phone) {
-    call.href = "tel:" + p.phone.replace(/[^0-9+]/g, "");
-    call.classList.remove("off");
+  call.classList.remove("off");
+  const shownPhone = phoneToShow(p);
+  if (shownPhone) {
+    call.href = "tel:" + shownPhone.replace(/[^0-9+]/g, "");
+    call.removeAttribute("target");
+    call.removeAttribute("rel");
     call.removeAttribute("aria-disabled");
     call.textContent = "📞 전화하기";
+    call.setAttribute("aria-label", `${p.name}에 전화하기`);
     call.hidden = false;
   } else {
-    /* v33: 번호가 없으면 버튼을 숨기지 않고 흐린 '번호 없음'으로 남겨 누를 수 없는 이유를 보여 준다 */
-    call.removeAttribute("href");
-    call.classList.add("off");
-    call.setAttribute("aria-disabled", "true");
-    call.textContent = "📞 번호 없음";
+    /* v36: 전화번호가 없는 매장은 하단 버튼을 '지도에서 보기'로 바꾸어 카카오맵 매장 페이지를 연다 */
+    const ml = mapLinks(p);
+    call.href = ml.kakao;
+    call.target = "_blank";
+    call.rel = "noopener";
+    call.removeAttribute("aria-disabled");
+    call.textContent = "🗺️ 지도에서 보기";
+    call.setAttribute("aria-label", `${p.name} 카카오맵에서 보기 (새 창)`);
     call.hidden = false;
   }
 
@@ -2250,23 +2259,18 @@ function openSheet(p, opts) {
   } else {
     facts.push(["🕒", "영업시간", hoursCell, true], ["📅", "휴무일", p.closed || "매장 문의"], ["🚗", "주차", p.parking || "매장 문의"]);
   }
-  if (p.phone) {
+  const pnum = phoneToShow(p);
+  if (pnum) {
     /* 0502·0503·0505·0507처럼 050으로 시작하는 번호는 매장 개인번호를 가려 주는 안심번호 → 번호 앞에 라벨을 붙인다 (tel: 링크는 번호 그대로) */
-    const phoneDigits = p.phone.replace(/[^0-9+]/g, "");
-    const mobilePhone = /^010/.test(phoneDigits);
+    const phoneDigits = pnum.replace(/[^0-9+]/g, "");
     const safePhoneTag = /^050[0-9]/.test(phoneDigits)
       ? `<span class="safe-num" title="매장 개인번호 대신 연결되는 안심번호예요">안심번호</span>`
       : "";
-    if (mobilePhone) {
-      /* v34: 사장님 등록 휴대폰(010) 번호는 화면에 한 자리도 노출하지 않는다(마스킹도 하지 않음).
-         하단 '전화하기' 버튼은 tel:010... 그대로 살려 두어 누르면 다이얼로 넘어간다. */
-      facts.push(["📞", "전화", `<span class="v-sub">매장 등록 휴대폰 번호예요.<br>하단 '전화하기'를 누르면 연결돼요.</span>`, true]);
-    } else {
-      facts.push(["📞", "전화", `<span class="phone-cell">${safePhoneTag}<a href="tel:${escapeHtml(phoneDigits)}">${escapeHtml(p.phone)}</a></span>`, true]);
-    }
+    facts.push(["📞", "전화", `<span class="phone-cell">${safePhoneTag}<a href="tel:${escapeHtml(phoneDigits)}">${escapeHtml(pnum)}</a></span>`, true]);
   } else {
-    /* v33: 번호가 없어도 행을 숨기지 않고 안내 + 제보 버튼을 보여 준다 */
-    facts.push(["📞", "전화", `<span class="v-sub">등록된 전화번호가 없어요</span><button type="button" class="fact-report" data-report-edit="1">제보하기</button>`, true]);
+    /* v36: 번호가 없는 매장 — 안내 두 문장(문장 끝 줄바꿈) + 카카오맵·네이버지도 바로 열기 + 제보하기 */
+    const ml = mapLinks(p);
+    facts.push(["📞", "전화", `<span class="v-sub">등록된 전화번호가 없어요.<br>지도에서 전화번호나 상세 정보를 확인해 보세요.</span><div class="map-links"><a href="${ml.kakao}" target="_blank" rel="noopener">카카오맵 ↗</a><a href="${ml.naver}" target="_blank" rel="noopener">네이버지도 ↗</a><button type="button" class="fact-report" data-report-edit="1">제보하기</button></div>`, true]);
   }
   if (p.nearestBus) facts.push(["🚌", "가까운 정류장", p.nearestBus]);
   if (p.priceRange) facts.push(["💸", "1인 평균", `${priceLabel(p.priceRange)} · ${won(p.priceRange)}`]);
@@ -3473,6 +3477,27 @@ async function sendRankReport() {
   }
 }
 
+/* v36: 화면에 보여 줄 전화번호. 개인 휴대폰(010)은 DB에서 지웠고 수집도 막았지만,
+   캐시 등으로 남아 있으면 번호를 보여 주지 않고 '번호 없음'(지도 안내)으로 다룬다. */
+function phoneToShow(p) {
+  const raw = p && p.phone ? String(p.phone).trim() : "";
+  const digits = raw.replace(/[^0-9+]/g, "");
+  if (!digits) return "";
+  if (/^010/.test(digits)) return "";
+  return raw;
+}
+
+/* v36: 번호가 없는 매장을 확인할 지도 링크 — 좌표가 있으면 카카오맵 매장 페이지, 없으면 검색 */
+function mapLinks(p) {
+  const enc = encodeURIComponent((p && p.name) || "");
+  const lat = Number(p && p.lat), lng = Number(p && p.lng);
+  const hasLL = isFinite(lat) && isFinite(lng) && !(lat === 0 && lng === 0);
+  return {
+    kakao: hasLL ? `https://map.kakao.com/link/map/${enc},${lat},${lng}` : `https://map.kakao.com/?q=${enc}`,
+    naver: `https://map.naver.com/p/search/${enc}`
+  };
+}
+
 /* ===== 15. 길찾기 ===== */
 function openRoute() {
   if (!SELECTED) return;
@@ -3796,11 +3821,10 @@ function init() {
   });
   /* v33: 매장명 앞 상태 배지를 누르면 네 가지 배지 설명 말풍선을 연다 */
   $("sStatus").addEventListener("click", (e) => { e.stopPropagation(); toggleStatusTip(); });
-  /* v33: 전화번호가 없어 버튼이 비활성일 때는 이유를 토스트로 알려 준다 */
+  /* v36: 번호가 있으면 tel: 기본 동작. 없으면 하단 버튼은 '지도에서 보기' 링크(새 창)라 그대로 둔다 */
   $("callBtn").addEventListener("click", (e) => {
-    if (SELECTED && SELECTED.phone) return;
-    e.preventDefault();
-    toast("등록된 전화번호가 없어요.\n아시는 번호가 있으면 제보해 주세요");
+    if (SELECTED && phoneToShow(SELECTED)) return;
+    if (!SELECTED || !/^https?:/.test($("callBtn").getAttribute("href") || "")) e.preventDefault();
   });
   /* v30: 왜 이 순위인가 패널 + 이 순위 이상해요 (여는 곳은 상단 관심도 배지) */
   $("whyPanel").addEventListener("click", (e) => {
@@ -4209,7 +4233,7 @@ function init() {
     }
   }
 
-  window.__matzip = { statusOf, parseHours, shortName: pinName, tierOf, liveInfo, chosung, matchQuery, QR };
+  window.__matzip = { statusOf, parseHours, shortName: pinName, tierOf, liveInfo, chosung, matchQuery, QR, get places() { return PLACES; } };
 }
 
 /* ===== 18. SDK ===== */
