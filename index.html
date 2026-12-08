@@ -526,6 +526,8 @@
   .actions { flex: 0 0 auto; display: flex; gap: 7px; padding: 7px 12px 8px; border-top: 1px solid var(--line); background: var(--bg); }
   .btn { flex: 1; text-align: center; text-decoration: none; font: inherit; font-size: 13.5px; font-weight: 700; padding: 9px 0; border-radius: 10px; border: 1px solid var(--line); color: var(--ink); background: var(--bg); cursor: pointer; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  /* v33: 전화번호가 없는 매장은 하단 전화 버튼을 흐리게 '번호 없음'으로 둔다 */
+  .btn.primary.off { background: var(--card); border-color: var(--line); color: var(--sub); cursor: not-allowed; }
   .btn[disabled] { opacity: .45; }
   .btn.ghost { flex: 0 0 auto; padding: 9px 14px; }
   .btn[hidden] { display: none; }
@@ -2206,8 +2208,20 @@ function openSheet(p, opts) {
   updateSaveBtn(p);
 
   const call = $("callBtn");
-  if (p.phone) { call.href = "tel:" + p.phone.replace(/[^0-9+]/g, ""); call.hidden = false; }
-  else { call.removeAttribute("href"); call.hidden = true; }
+  if (p.phone) {
+    call.href = "tel:" + p.phone.replace(/[^0-9+]/g, "");
+    call.classList.remove("off");
+    call.removeAttribute("aria-disabled");
+    call.textContent = "📞 전화하기";
+    call.hidden = false;
+  } else {
+    /* v33: 번호가 없으면 버튼을 숨기지 않고 흐린 '번호 없음'으로 남겨 누를 수 없는 이유를 보여 준다 */
+    call.removeAttribute("href");
+    call.classList.add("off");
+    call.setAttribute("aria-disabled", "true");
+    call.textContent = "📞 번호 없음";
+    call.hidden = false;
+  }
 
   const li = liveInfo(p);
   const hl = hoursLines(p.hours);
@@ -2238,6 +2252,9 @@ function openSheet(p, opts) {
       ? `<span class="safe-num" title="매장 개인번호 대신 연결되는 안심번호예요">안심번호</span>`
       : "";
     facts.push(["📞", "전화", `<span class="phone-cell">${safePhoneTag}<a href="tel:${escapeHtml(phoneDigits)}">${escapeHtml(p.phone)}</a></span>`, true]);
+  } else {
+    /* v33: 번호가 없어도 행을 숨기지 않고 안내 + 제보 버튼을 보여 준다 */
+    facts.push(["📞", "전화", `<span class="v-sub">등록된 전화번호가 없어요</span><button type="button" class="fact-report" data-report-edit="1">제보하기</button>`, true]);
   }
   if (p.nearestBus) facts.push(["🚌", "가까운 정류장", p.nearestBus]);
   if (p.priceRange) facts.push(["💸", "1인 평균", `${priceLabel(p.priceRange)} · ${won(p.priceRange)}`]);
@@ -3767,6 +3784,12 @@ function init() {
   });
   /* v33: 매장명 앞 상태 배지를 누르면 네 가지 배지 설명 말풍선을 연다 */
   $("sStatus").addEventListener("click", (e) => { e.stopPropagation(); toggleStatusTip(); });
+  /* v33: 전화번호가 없어 버튼이 비활성일 때는 이유를 토스트로 알려 준다 */
+  $("callBtn").addEventListener("click", (e) => {
+    if (SELECTED && SELECTED.phone) return;
+    e.preventDefault();
+    toast("등록된 전화번호가 없어요 · 아시는 번호가 있으면 제보해 주세요");
+  });
   /* v30: 왜 이 순위인가 패널 + 이 순위 이상해요 (여는 곳은 상단 관심도 배지) */
   $("whyPanel").addEventListener("click", (e) => {
     const openBtn = e.target.closest("#rankOpen");
