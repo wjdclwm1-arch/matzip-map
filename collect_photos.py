@@ -441,7 +441,7 @@ def collect(name, area):
 
 def prune_old_cache():
     """21일이 지난 사진 캐시 행을 지운다(약관상 임시 보관 한도)."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=21)).isoformat()
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=21)).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         request(f"{SB_URL}/rest/v1/place_photos?fetched_at=lt.{cutoff}",
                 sb_headers({"Prefer": "return=minimal"}), method="DELETE")

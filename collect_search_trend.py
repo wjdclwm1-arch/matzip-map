@@ -131,13 +131,14 @@ def keywords_for(p):
     if br and SIBLINGS.get(_norm(core), 1) >= 2:
         stem = re.sub(r"^원주", "", br[:-1]) or br[:-1]          # 원주혁신점 → 혁신
         # 사람들이 실제로 치는 여러 표기: '쿠우쿠우 혁신점', '쿠우쿠우 혁신', '혁신 쿠우쿠우', '원주 혁신 쿠우쿠우'
-        kws = [f"{area} {core} {stem}점", f"{core} {stem}점", f"{core} {stem}", f"{stem} {core}", f"{area} {stem} {core}"]
+        if len(stem) < 2:                                          # '본점' → 줄기 '본'은 검색어로 무의미
+            kws = [f"{area} {core} {br}", f"{core} {br}", f"{area} {name}"]
+        else:
+            kws = [f"{area} {core} {stem}점", f"{core} {stem}점", f"{core} {stem}", f"{stem} {core}", f"{area} {stem} {core}"]
         return list(dict.fromkeys(kws))[:5]
     kws = [f"{area} {name}"]
     if core and core != name:
         kws.append(f"{area} {core}")
-    if len(core) > 5 and re.fullmatch(r"[0-9A-Za-z가-힣]+", core):
-        kws.append(f"{area} {core[:5]}")     # 예: '항아리보쌈돌돌이김치' → '항아리보쌈' (기호가 든 이름은 자르지 않음)
     return list(dict.fromkeys(kws))[:5]
 
 
