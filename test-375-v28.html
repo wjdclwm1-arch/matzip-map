@@ -83,7 +83,7 @@ window.__state = () => {
     try { out.textContent = JSON.stringify(window.__state(), null, 1); } catch (e) { out.textContent = "err " + e.message; }
   };
   paint();
-  setInterval(paint, 1500);
+  window.__paint = paint;   /* 필요할 때 자동 갱신 없이 상태를 다시 그린다(스냅샷을 가볍게) */
 })();
 </script>
 </body>

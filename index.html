@@ -2361,7 +2361,10 @@ function focusPlace(p) {
   if (Q) Q = "";
   applyFilter({ silent: true });
   map.setLevel(Math.min(map.getLevel(), 4));
-  map.panTo(new kakao.maps.LatLng(p.lat - 0.0012, p.lng));
+  /* 최대 확대 근처에서는 고정 위도 오프셋(0.0012°)이 화면 밖으로 밀어내므로,
+     그때는 화면 좌표 기준으로 위치를 계산하는 panToPlace 를 쓴다. */
+  if (map.getLevel() <= 2) panToPlace(p);
+  else map.panTo(new kakao.maps.LatLng(p.lat - 0.0012, p.lng));
   openSheet(p);
 }
 
