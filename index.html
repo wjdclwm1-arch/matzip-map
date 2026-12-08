@@ -283,7 +283,7 @@
   /* 헤더는 핸들 + 매장명 한 줄만 남겨 본문 스크롤 영역을 최대화 */
   .sheet header { flex: 0 0 auto; padding: 0 14px 9px; border-bottom: 1px solid var(--line); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
   .head-top { display: flex; align-items: center; gap: 8px; }
-  /* 상태 배지: 헤더의 매장명 앞에 두 글자로만 표시 (영업 중=초록·종료=회색) */
+  /* 상태 배지: 헤더의 매장명 앞에 두 글자로만 표시 (영업=초록 · 브레이크=호박 · 마감=회색) */
   .title-col { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
   .title-col h1 { flex: 1 1 auto; min-width: 0; }
   .stbadge {
@@ -292,6 +292,8 @@
     background: var(--ok-soft); color: var(--ok);
   }
   .stbadge.off { background: var(--card); color: var(--sub); }
+  /* v32b: 브레이크타임은 호박색으로 따로 보여 준다 */
+  .stbadge.break { background: var(--warn-soft); color: var(--warn); }
   .stbadge[hidden] { display: none; }
   .sheet h1 { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.26; letter-spacing: -.03em; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
@@ -1367,6 +1369,21 @@ const STATUS_LABEL = { open: "영업 중", break: "브레이크타임", shut: "�
 const STATUS_CLASS = { open: "st-open", break: "st-break", shut: "st-shut", closed_today: "st-shut" };
 const isDim = (st) => st === "shut" || st === "closed_today" || st === "break";
 
+/* 상태 배지의 설명 문구: 브레이크는 시간대를, 마감은 다음 오픈까지 남은 시간을 붙인다 */
+function statusNote(p, st) {
+  const label = STATUS_LABEL[st] || "영업 중";
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  if (st === "break") {
+    const brk = parseHours(p).brk;
+    return brk ? `브레이크타임 ${hhmm(brk[0])} ~ ${hhmm(brk[1])}` : label;
+  }
+  if (st === "shut") {
+    const li = liveInfo(p);
+    return li && li.text ? `${label} · ${li.text}` : label;
+  }
+  return label;
+}
+
 /* 화면에 보여줄 매장명: 검색·수집용 접미사('본점')를 떼고 깔끔하게 */
 function displayName(name) {
   return (name || "").replace(/\s*본점\s*$/, "").replace(/\s+/g, " ").trim() || name || "";
@@ -2260,7 +2277,8 @@ function toggleFactMore(btn) {
 
 function updateLiveNote() {
   if (!SELECTED) return;
-  /* 헤더 매장명 앞 상태 배지: 두 글자 '영업' · 영업 중=초록 / 그 밖=회색 */
+  /* 헤더 매장명 앞 상태 배지: 두 글자 — 영업=초록 / 브레이크=호박 / 마감=회색
+     (마감에는 오늘 휴무·영업 종료가 모두 포함된다. 닫히기 1시간 전이면 곧마감) */
   const st = statusOf(SELECTED);
   const sb = $("sStatus");
   if (sb) {
@@ -2268,13 +2286,14 @@ function updateLiveNote() {
       sb.hidden = true;
       sb.removeAttribute("title");
     } else {
-      const label = STATUS_LABEL[st] || "영업 중";
       const soon = closingSoon(SELECTED);
+      const short = soon ? "곧마감" : st === "break" ? "브레이크" : st === "open" ? "영업" : "마감";
+      const tone = soon ? " soon" : st === "break" ? " break" : st === "open" ? "" : " off";
       sb.hidden = false;
-      sb.className = "stbadge" + (soon ? " soon" : st === "open" ? "" : " off");
-      sb.textContent = soon ? "곧마감" : "영업";
-      sb.title = soon ? "곧 마감 · 1시간 안에 닫거나 라스트오더예요" : label;
-      sb.setAttribute("aria-label", label);
+      sb.className = "stbadge" + tone;
+      sb.textContent = short;
+      sb.title = soon ? "곧 마감 · 1시간 안에 닫거나 라스트오더예요" : statusNote(SELECTED, st);
+      sb.setAttribute("aria-label", sb.title);
     }
   }
   /* 실시간 안내는 '매장 정보 > 영업시간' 안에 작은 배지로 표시 */

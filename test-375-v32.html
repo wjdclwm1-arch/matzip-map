@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px · v32 긴 안내문 2줄 제한·더보기 + 상태 배지(영업/브레이크/마감)</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1200px; color: #8f9; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab" id="lab">① 375×812 · 라이브 지도 (v32)</div><iframe id="f0"></iframe></div>
+</div>
+<pre id="out">loading…</pre>
+<script>
+/* v32 확인 하네스: 긴 안내문 2줄 접기·더보기/접기, 상태 배지 영업/브레이크/마감 */
+const q = new URLSearchParams(location.search);
+const f0 = document.getElementById("f0");
+const out = document.getElementById("out");
+const wErrors = [];
+const cErrors = [];
+window.addEventListener("error", (e) => wErrors.push("parent error: " + (e.message || e.type)));
+f0.src = "./index.html?v=32&r=" + Date.now() + (q.get("place") ? "&place=" + encodeURIComponent(q.get("place")) : "");
+
+f0.addEventListener("load", () => {
+  let w;
+  try { w = f0.contentWindow; } catch (e) { return; }
+  w.addEventListener("error", (e) => wErrors.push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => wErrors.push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+  try {
+    const oc = w.console;
+    ["error", "warn"].forEach((k) => {
+      const orig = oc[k].bind(oc);
+      oc[k] = function (...a) { try { cErrors.push(k + ": " + a.map((x) => (x && x.message) || String(x)).join(" ")); } catch (e) {} return orig(...a); };
+    });
+  } catch (e) {}
+});
+
+const r1 = (n) => +Number(n).toFixed(1);
+const frameOffset = () => { const b = f0.getBoundingClientRect(); return { left: r1(b.left), top: r1(b.top), w: r1(b.width), h: r1(b.height) }; };
+window.__frameBox = () => frameOffset();
+
+window.__state = () => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const off = frameOffset();
+  const big = (b) => ({ x: r1(off.left + b.left), y: r1(off.top + b.top), w: r1(b.width), h: r1(b.height) });
+  const el = (id) => d.getElementById(id);
+  const body = el("sheetBody");
+  const bodyBox = body.getBoundingClientRect();
+  const lhOf = (n) => { const v = parseFloat(getComputedStyle(n).lineHeight); return isFinite(v) ? v : null; };
+  const rows = [...d.querySelectorAll("#facts .fact")].map((r) => {
+    const k = (r.querySelector(".k") || {}).textContent || "?";
+    const txt = r.querySelector(".v > .vtxt");
+    const btn = r.querySelector(".fact-more");
+    const rb = r.getBoundingClientRect();
+    return {
+      k,
+      text: txt ? txt.textContent : (r.querySelector(".v") || {}).innerText,
+      textLen: txt ? txt.textContent.length : null,
+      clamped: txt ? txt.classList.contains("clamped") : null,
+      textH: txt ? r1(txt.getBoundingClientRect().height) : null,
+      lineH: txt ? lhOf(txt) : null,
+      lines: txt ? r1(txt.getBoundingClientRect().height / (lhOf(txt) || 19.5)) : null,
+      scrollH: txt ? txt.scrollHeight : null,
+      btn: btn ? { hidden: btn.hidden, text: btn.textContent.trim(), expanded: btn.getAttribute("aria-expanded"), y: r1(off.top + btn.getBoundingClientRect().top), inView: btn.getBoundingClientRect().top >= bodyBox.top && btn.getBoundingClientRect().bottom <= bodyBox.bottom } : null,
+      rowInView: rb.top >= bodyBox.top - 1 && rb.bottom <= bodyBox.bottom + 1
+    };
+  });
+  const badge = el("sStatus");
+  const feats = el("featSec");
+  const fb = feats ? feats.getBoundingClientRect() : null;
+  return {
+    vw: w.innerWidth, vh: w.innerHeight,
+    scrollW: d.documentElement.scrollWidth,
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    places: (w.PLACES || []).length,
+    sheetOpen: el("sheet").classList.contains("open"),
+    sheetName: (el("sName") || {}).textContent,
+    sheetH: el("sheet") ? r1(el("sheet").getBoundingClientRect().height) : null,
+    badge: badge ? {
+      hidden: badge.hidden, text: badge.textContent, cls: badge.className,
+      title: badge.title, aria: badge.getAttribute("aria-label"),
+      color: getComputedStyle(badge).color, bg: getComputedStyle(badge).backgroundColor
+    } : null,
+    liveNote: (el("liveInline") || {}).textContent,
+    rows,
+    featInView: fb ? (fb.top >= bodyBox.top - 1 && fb.bottom <= bodyBox.bottom + 1) : null,
+    featText: feats ? feats.innerText.replace(/\s+/g, " ").trim() : null,
+    errors: [...wErrors, ...cErrors].filter((m) => !/ResizeObserver/i.test(m)).slice(0, 10)
+  };
+};
+
+window.__statusAll = () => {
+  const w = f0.contentWindow, d = f0.contentDocument;
+  if (!w || !w.PLACES) return "no places";
+  return w.PLACES.map((p) => ({
+    id: p.id, name: p.name,
+    st: w.__matzip.statusOf(p),
+    live: (w.__matzip.liveInfo(p) || {}).text || null,
+    hours: p.hours || null
+  }));
+};
+
+window.__openPlace = (name) => {
+  const w = f0.contentWindow;
+  if (!w || !w.PLACES) return "no places";
+  const p = w.PLACES.find((x) => (x.name || "").includes(name));
+  if (!p) return "not found: " + name;
+  try { w.focusPlace(p); return "opened " + p.name + " (" + p.id + ")"; } catch (e) { return "err " + e.message; }
+};
+
+/* 실제 탭과 같은 click 이벤트 */
+window.__tapMore = (k) => {
+  const d = f0.contentDocument;
+  const rows = [...d.querySelectorAll("#facts .fact")];
+  const row = k ? rows.find((r) => (r.querySelector(".k") || {}).textContent === k) : rows.find((r) => { const b = r.querySelector(".fact-more"); return b && !b.hidden; });
+  if (!row) return "row not found " + k;
+  const btn = row.querySelector(".fact-more");
+  if (!btn || btn.hidden) return "no visible more button";
+  btn.click();
+  return "tapped";
+};
+
+window.__scrollToRow = (k) => {
+  const d = f0.contentDocument;
+  const body = d.getElementById("sheetBody");
+  const row = [...d.querySelectorAll("#facts .fact")].find((r) => (r.querySelector(".k") || {}).textContent === k);
+  if (!row) return "missing " + k;
+  const top = row.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+  body.scrollTo({ top: Math.max(0, top - 6), behavior: "auto" });
+  return { scrollTop: Math.round(body.scrollTop) };
+};
+
+window.__scrollTop = () => { const b = f0.contentDocument.getElementById("sheetBody"); b.scrollTo({ top: 0 }); return 0; };
+
+window.__paint = () => { try { out.textContent = JSON.stringify(window.__state(), null, 1); } catch (e) { out.textContent = "err " + e.message; } };
+
+(async () => {
+  for (let i = 0; i < 150; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try { if (f0.contentDocument && f0.contentDocument.querySelector(".pin")) break; } catch (e) {}
+  }
+  window.__paint();
+  setInterval(window.__paint, 2000);
+})();
+</script>
+</body>
+</html>
