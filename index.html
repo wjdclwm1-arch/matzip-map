@@ -372,11 +372,7 @@
   .addr-copy { flex: 0 0 auto; border: 1px solid var(--line); background: var(--bg); color: var(--sub); border-radius: 7px; padding: 1px 7px; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
   .summary { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink); opacity: .72; line-height: 1.5; }
 
-  /* v29: 왜 이 순위인가 (점수 구성) */
-  .why-toggle { margin-top: 10px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--card); color: var(--sub); border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 11.5px; font-weight: 750; cursor: pointer; }
-  .why-toggle[aria-expanded="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
-  .why-toggle .chev { font-size: 10px; transition: transform .18s; }
-  .why-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  /* v30: 점수 근거 패널은 상단 관심도 배지로만 연다 */
   .why-panel { margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; background: var(--bg); }
   .why-panel[hidden] { display: none; }
   .why-head, .why-facts { margin: 0 0 8px; font-size: 11.5px; color: var(--sub); line-height: 1.55; word-break: keep-all; }
@@ -814,7 +810,6 @@
       <div class="tips" id="sTips"></div>
       <div class="addr"><span aria-hidden="true">📍</span><span id="sAddr"></span><button class="addr-copy" id="addrCopy" aria-label="주소 복사">복사</button></div>
       <div class="summary" id="sSummary"></div>
-      <button type="button" class="why-toggle" id="whyBtn" aria-expanded="false" aria-controls="whyPanel">📊 왜 이 순위인가 <span class="chev" aria-hidden="true">▼</span></button>
       <div class="why-panel" id="whyPanel" hidden></div>
     </div>
 
@@ -889,7 +884,7 @@
 
     <div class="foot">
       영업시간·휴무·주차·메뉴·전화번호는 2026-12-06 카카오맵 등록 정보와 네이버 플레이스 기준이며, 확인되지 않은 항목은 표시하지 않아요.<br>
-      실속 관심도: 최근 검색량·광고 비율·단골 후기·꾸준함을 합산한 100점 만점 점수 · 항목별 근거는 위 '왜 이 순위인가'에서 볼 수 있어요 · 매일 새벽 3시 갱신 · 출처: 네이버
+      실속 관심도: 최근 검색량·광고 비율·단골 후기·꾸준함을 합산한 100점 만점 점수 · 항목별 근거는 위 관심도 배지를 누르면 볼 수 있어요 · 매일 새벽 3시 갱신 · 출처: 네이버
     </div>
   </div>
 
@@ -2391,19 +2386,20 @@ function whyPanelHtml(p) {
 }
 
 function renderWhy(p) {
-  const btn = $("whyBtn"), panel = $("whyPanel");
-  if (!btn || !panel) return;
-  btn.setAttribute("aria-expanded", "false");
+  /* v30: 왜 이 순위인가 전용 버튼을 없애고 상단 관심도 배지만으로 패널을 연다 */
+  const panel = $("whyPanel");
+  const sb = $("scoreBadge");
+  if (sb) sb.setAttribute("aria-expanded", "false");
+  if (!panel) return;
   panel.hidden = true;
   panel.innerHTML = whyPanelHtml(p);
   RANK_REASON = "";
 }
 function toggleWhy(force) {
-  const btn = $("whyBtn"), panel = $("whyPanel");
-  if (!btn || !panel || !SELECTED) return;
+  const panel = $("whyPanel");
+  if (!panel || !SELECTED) return;
   const open = typeof force === "boolean" ? force : panel.hidden;
   panel.hidden = !open;
-  btn.setAttribute("aria-expanded", String(open));
   const sb = $("scoreBadge");
   if (sb) sb.setAttribute("aria-expanded", String(open));
   if (open) {
@@ -3458,8 +3454,7 @@ function init() {
     else if (e.target.closest("#blogBadge")) { e.stopPropagation(); toggleBlogTip(); }
     else if (e.target.closest("#adBadge")) { e.stopPropagation(); toggleAdTip(); }
   });
-  /* v29: 왜 이 순위인가 패널 + 이 순위 이상해요 */
-  $("whyBtn").addEventListener("click", () => toggleWhy());
+  /* v30: 왜 이 순위인가 패널 + 이 순위 이상해요 (여는 곳은 상단 관심도 배지) */
   $("whyPanel").addEventListener("click", (e) => {
     const openBtn = e.target.closest("#rankOpen");
     if (openBtn) {

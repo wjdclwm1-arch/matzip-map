@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px · v30 시트 상단 '왜 이 순위인가' 버튼 제거·배지로 근거 열기 확인</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1200px; color: #8f9; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab" id="lab">① 375×812 · 라이브 지도 (v30)</div><iframe id="f0"></iframe></div>
+</div>
+<pre id="out">loading…</pre>
+<script>
+/* 375×812 프레임에 라이브 index.html 을 띄우고 v30 수정을 확인하는 테스트 하네스.
+   - 왜 이 순위인가 전용 버튼(#whyBtn)이 없어졌는지
+   - 상단 관심도 배지(#scoreBadge)를 누르면 #whyPanel 이 열리고 aria-expanded 가 바뀌는지
+   - 콘솔 에러·가로 넘침이 없는지
+   같은 출처라 부모에서 iframe 문서를 읽을 수 있다(읽기 전용 확인용). 탭은 브라우저 도구로 실제 좌표를 누른다. */
+const q = new URLSearchParams(location.search);
+const f0 = document.getElementById("f0");
+const out = document.getElementById("out");
+const wErrors = [];
+const cErrors = [];
+const origErr = console.error;
+console.error = function (...a) { try { cErrors.push(a.map((x) => (x && x.message) || String(x)).join(" ")); } catch (e) {} return origErr.apply(console, a); };
+window.addEventListener("error", (e) => wErrors.push("parent error: " + (e.message || e.type)));
+f0.src = "./index.html?v=30&r=" + Date.now() + (q.get("place") ? "&place=" + encodeURIComponent(q.get("place")) : "");
+
+f0.addEventListener("load", () => {
+  let w;
+  try { w = f0.contentWindow; } catch (e) { return; }
+  w.addEventListener("error", (e) => wErrors.push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => wErrors.push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+  try {
+    const oc = w.console;
+    ["error", "warn"].forEach((k) => {
+      const orig = oc[k].bind(oc);
+      oc[k] = function (...a) { try { cErrors.push(k + ": " + a.map((x) => (x && x.message) || String(x)).join(" ")); } catch (e) {} return orig(...a); };
+    });
+  } catch (e) {}
+});
+
+const r1 = (n) => +Number(n).toFixed(1);
+const frameOffset = () => { const b = f0.getBoundingClientRect(); return { left: r1(b.left), top: r1(b.top) }; };
+
+window.__state = () => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const off = frameOffset();
+  const big = (b) => ({ x: r1(off.left + b.left), y: r1(off.top + b.top), cx: r1(off.left + b.left + b.width / 2), cy: r1(off.top + b.top + b.height / 2), w: r1(b.width), h: r1(b.height) });
+  const el = (id) => d.getElementById(id);
+  const sheet = el("sheet"), body = el("sheetBody");
+  const sb = el("scoreBadge"), why = el("whyPanel");
+  const sbRect = sb ? big(sb.getBoundingClientRect()) : null;
+  const whyRect = why ? big(why.getBoundingClientRect()) : null;
+  const addr = el("sAddr");
+  return {
+    vw: w.innerWidth, vh: w.innerHeight,
+    scrollW: d.documentElement.scrollWidth,
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    places: (w.PLACES || []).length,
+    sheetOpen: sheet ? sheet.classList.contains("open") : null,
+    sheetStage: d.body.dataset.stage || null,
+    sheetName: (el("sName") || {}).textContent,
+    whyBtnExists: !!el("whyBtn"),
+    whyToggleCssUsed: d.querySelectorAll(".why-toggle").length,
+    anyText_왜이순위인가: (d.body.innerText.match(/왜 이 순위인가/g) || []).length,
+    footText: (d.querySelector(".foot") || {}).innerText ? d.querySelector(".foot").innerText.replace(/\s+/g, " ").trim() : null,
+    scoreBadge: sb ? { text: sb.textContent.replace(/\s+/g, " ").trim(), expanded: sb.getAttribute("aria-expanded"), controls: sb.getAttribute("aria-controls"), rect: sbRect } : null,
+    whyPanel: why ? { hidden: why.hidden, rect: whyRect, text: why.innerText.replace(/\s+/g, " ").trim().slice(0, 900), parts: [...why.querySelectorAll(".part")].map((p) => p.innerText.replace(/\s+/g, " ").trim()) } : null,
+    addrY: addr ? big(addr.getBoundingClientRect()).y : null,
+    bodyScrollTop: body ? Math.round(body.scrollTop) : null,
+    firstSecY: (() => { const s = d.querySelector("#voteSec"); return s ? big(s.getBoundingClientRect()).y : null; })(),
+    errors: [...wErrors, ...cErrors].filter((m) => !/ResizeObserver/i.test(m)).slice(0, 10)
+  };
+};
+
+window.__openPlace = async (name) => {
+  const w = f0.contentWindow;
+  if (!w || !w.PLACES) return "no places";
+  const list = w.PLACES;
+  const p = list.find((x) => (x.name || "").includes(name));
+  if (!p) return "not found: " + list.map((x) => x.name).join(", ");
+  try { if (w.focusPlace) { w.focusPlace(p); return "opened " + p.name; } } catch (e) { return "focusPlace err " + e.message; }
+  if (w.openSheet) { w.openSheet(p); return "opened(sheet) " + p.name; }
+  return "no opener";
+};
+
+(async () => {
+  for (let i = 0; i < 150; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try { if (f0.contentDocument && f0.contentDocument.querySelector(".pin")) break; } catch (e) {}
+  }
+  const paint = () => { try { out.textContent = JSON.stringify(window.__state(), null, 1); } catch (e) { out.textContent = "err " + e.message; } };
+  paint();
+  window.__paint = paint;
+  setInterval(paint, 1000);
+})();
+</script>
+</body>
+</html>
