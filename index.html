@@ -372,6 +372,55 @@
   .addr-copy { flex: 0 0 auto; border: 1px solid var(--line); background: var(--bg); color: var(--sub); border-radius: 7px; padding: 1px 7px; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
   .summary { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink); opacity: .72; line-height: 1.5; }
 
+  /* v29: 왜 이 순위인가 (점수 구성) */
+  .why-toggle { margin-top: 10px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--card); color: var(--sub); border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 11.5px; font-weight: 750; cursor: pointer; }
+  .why-toggle[aria-expanded="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+  .why-toggle .chev { font-size: 10px; transition: transform .18s; }
+  .why-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .why-panel { margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; background: var(--bg); }
+  .why-panel[hidden] { display: none; }
+  .why-head, .why-facts { margin: 0 0 8px; font-size: 11.5px; color: var(--sub); line-height: 1.55; word-break: keep-all; }
+  .why-warn { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; color: var(--warn); line-height: 1.5; }
+  .part { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .part:first-of-type { border-top: 0; }
+  .part .pl { font-size: 12px; font-weight: 700; line-height: 1.35; }
+  .part .pv { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .part .ps { grid-column: 1 / -1; font-size: 11px; color: var(--sub); line-height: 1.4; }
+  .part .track { grid-column: 1 / -1; height: 5px; border-radius: 999px; background: var(--card); overflow: hidden; }
+  .part .fill { height: 100%; border-radius: 999px; background: var(--accent); }
+  .part.neg .pv { color: var(--warn); }
+  .part.neg .fill { background: var(--warn); }
+  .part.zero .pv { color: var(--sub); }
+  .part.zero .fill { background: var(--line); }
+  .why-total { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); line-height: 1.5; }
+  .why-total b { font-size: 14px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .why-src { margin: 6px 0 0; font-size: 10.5px; color: var(--sub); line-height: 1.45; }
+  .why-foot { margin-top: 9px; }
+  .rank-form { margin-top: 9px; border-top: 1px dashed var(--line); padding-top: 9px; }
+  .rank-form[hidden] { display: none; }
+  .rank-q { margin: 0 0 7px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+  .rchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rchip { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 7px 10px; font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer; }
+  .rchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .rank-note { width: 100%; margin-top: 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-size: 12.5px; padding: 8px 10px; resize: none; }
+  .rank-actions { display: flex; gap: 7px; margin-top: 7px; }
+  .rank-send { flex: 1 1 auto; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-size: 12.5px; font-weight: 800; padding: 10px; cursor: pointer; }
+  .rank-send:disabled { opacity: .55; }
+  .rank-done { margin: 0; font-size: 12px; font-weight: 700; color: var(--ok); line-height: 1.5; }
+
+  /* v29: 가봤어요 투표 */
+  .vote-sec { margin-bottom: 18px; }
+  .vote-row { display: flex; gap: 8px; }
+  .vote { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 12px; padding: 10px 6px; font: inherit; font-size: 12.5px; font-weight: 750; cursor: pointer; }
+  .vote .vc { font-size: 11.5px; font-weight: 800; color: var(--sub); background: var(--card); border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; }
+  .vote .vc[hidden] { display: none; }
+  .vote[aria-pressed="true"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .vote[aria-pressed="true"] .vc { background: var(--bg); color: var(--ok); }
+  .vote[data-vote="-1"][aria-pressed="true"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+  .vote[data-vote="-1"][aria-pressed="true"] .vc { color: var(--warn); }
+  .vote:disabled { opacity: .55; }
+  .vote-note { margin: 6px 2px 0; font-size: 11px; color: var(--sub); line-height: 1.45; }
+
   .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px 16px 22px; }
 
   .live { display: flex; align-items: center; gap: 7px; margin-bottom: 14px; padding: 10px 13px; border-radius: 12px; background: var(--card); font-size: 12.5px; font-weight: 650; color: var(--ink); line-height: 1.45; }
@@ -765,7 +814,17 @@
       <div class="tips" id="sTips"></div>
       <div class="addr"><span aria-hidden="true">📍</span><span id="sAddr"></span><button class="addr-copy" id="addrCopy" aria-label="주소 복사">복사</button></div>
       <div class="summary" id="sSummary"></div>
+      <button type="button" class="why-toggle" id="whyBtn" aria-expanded="false" aria-controls="whyPanel">📊 왜 이 순위인가 <span class="chev" aria-hidden="true">▼</span></button>
+      <div class="why-panel" id="whyPanel" hidden></div>
     </div>
+
+    <section class="sec vote-sec" id="voteSec">
+      <div class="vote-row">
+        <button type="button" class="vote" id="voteUpBtn" data-vote="1" aria-pressed="false"><span aria-hidden="true">👍</span><span>가봤어요</span><b class="vc" id="voteUpCnt" hidden>0</b></button>
+        <button type="button" class="vote" id="voteDownBtn" data-vote="-1" aria-pressed="false"><span aria-hidden="true">👎</span><span>아쉬워요</span><b class="vc" id="voteDownCnt" hidden>0</b></button>
+      </div>
+      <p class="vote-note" id="voteNote">직접 다녀온 사람만 · 한 기기당 매장별 주 1회</p>
+    </section>
 
     <section class="sec">
       <div class="sec-title">매장 정보</div>
@@ -830,7 +889,7 @@
 
     <div class="foot">
       영업시간·휴무·주차·메뉴·전화번호는 2026-12-06 카카오맵 등록 정보와 네이버 플레이스 기준이며, 확인되지 않은 항목은 표시하지 않아요.<br>
-      실속 관심도: 최근 검색량·광고 비율·단골 후기·꾸준함을 합산한 100점 만점 점수 · 매일 새벽 3시 갱신 · 출처: 네이버
+      실속 관심도: 최근 검색량·광고 비율·단골 후기·꾸준함을 합산한 100점 만점 점수 · 항목별 근거는 위 '왜 이 순위인가'에서 볼 수 있어요 · 매일 새벽 3시 갱신 · 출처: 네이버
     </div>
   </div>
 
@@ -868,7 +927,7 @@
           <button class="fchip" data-flag="freeParking" aria-pressed="false">주차무료만</button>
           <button class="fchip" data-flag="togo" aria-pressed="false">포장·배달</button>
           <button class="fchip" data-flag="localOnly" aria-pressed="false">로컬 단독</button>
-          <button class="fchip" data-flag="adClean" aria-pressed="false">광고 청정만</button>
+          <button class="fchip" data-flag="adClean" aria-pressed="false">광고 표기 없음</button>
           <button class="fchip" data-flag="hideVisited" aria-pressed="false">안 가본 곳만</button>
         </div>
         <p class="fhint">표시된 태그는 매장이 등록한 정보로 실제 확인된 것만 써요. 확인된 태그가 없는 필터는 결과가 비어 있을 수 있어요.</p>
@@ -1010,7 +1069,7 @@ const K = {
   saved: "matzip.saved.v1", folders: "matzip.folders.v1", visited: "matzip.visited.v1",
   memo: "matzip.memo.v1", hidden: "matzip.hidden.v1", recent: "matzip.recent.v1",
   theme: "matzip.theme.v1", reports: "matzip.reports.v1", cache: "matzip.places.cache.v1",
-  course: "matzip.course.v1"
+  course: "matzip.course.v1", votes: "matzip.votes.v1", client: "matzip.client.v1"
 };
 
 /* ===== 2. 상태 ===== */
@@ -1035,6 +1094,11 @@ let COURSE_IDS = [];
 let COURSE_PICK = [];
 let COURSE_MODE = "view";
 let CUISINE = "전체";
+/* v29: 가봤어요 투표(place_votes) · 점수 구성 패널 */
+let VOTES = {};              // placeId → { up, down }
+let VOTES_OK = false;        // 집계를 실제로 불러왔는지(못 불러오면 숫자를 지어내지 않는다)
+let MY_VOTES = {};           // weekKey → { placeId: 1 | -1 } (localStorage)
+let RANK_REASON = "";        // '이 순위 이상해요'에서 고른 사유
 const SIT = new Set();
 const CUISINES = ["한식", "고기·구이", "탕·찌개·국밥", "양식·파스타", "일식·중식", "분식", "빵·디저트"];
 const SIT_DEF = {
@@ -1063,6 +1127,13 @@ const HIDDEN = new Set((lsGet(K.hidden, []) || []).map(Number));
 let FOLDERS_MAP = lsGet(K.folders, {}) || {};
 let MEMOS = lsGet(K.memo, {}) || {};
 let RECENT = (lsGet(K.recent, []) || []).map(Number);
+/* 이번 주 투표 기록만 남긴다(지난 주 기록은 제한에 쓰지 않음) */
+MY_VOTES = (() => {
+  const all = lsGet(K.votes, {}) || {};
+  const wk = weekKey();
+  const cur = all[wk] && typeof all[wk] === "object" ? all[wk] : {};
+  return { [wk]: cur };
+})();
 
 function persistSaved() { lsSet(K.saved, [...SAVED]); }
 function persistFolders() { lsSet(K.folders, FOLDERS_MAP); }
@@ -1879,7 +1950,7 @@ function renderList() {
     if (d) bits.push(`<em>${d}</em>`);
     if (p.priceRange) bits.push(`<em>${priceLabel(p.priceRange)}</em>`);
     if (p.localOnly === true) bits.push(`<em class="ok">로컬 단독</em>`);
-    if (p.adClean) bits.push(`<em class="ok">광고 청정</em>`);
+    if (p.adClean) bits.push(`<em class="ok">광고 표기 없음</em>`);
     if (VISITED.has(p.id)) bits.push(`<em>✓ 가봄</em>`);
     const sub = p.oneLiner || [shortHours(p.hours), shortClosed(p.closed)].filter(Boolean).join(" · ");
     return `<div class="lv-row" data-id="${p.id}">
@@ -1960,11 +2031,9 @@ function openSheet(p, opts) {
   const blogUrl = `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent((p.area ? p.area + " " : "") + p.name)}`;
   const badges = [], tips = [];
   if (p.lowData) {
-    badges.push(`<button type="button" class="badge cat" id="scoreBadge" aria-expanded="false" aria-controls="scoreTip" title="눌러서 설명 보기">최근 후기 부족 <span class="q" aria-hidden="true">?</span></button>`);
-    tips.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 90일 안에 확인된 관련 후기가 ${p.n90 != null ? p.n90 : p.sample}건뿐이라 점수를 믿기 어려워요. 숫자가 낮다고 맛이 없다는 뜻은 아니에요. 순위·별 표시에서는 빠져요.</span>`);
+    badges.push(`<button type="button" class="badge cat" id="scoreBadge" aria-expanded="false" aria-controls="whyPanel" title="눌러서 점수에 쓰인 값 보기">최근 후기 부족 <span class="q" aria-hidden="true">?</span></button>`);
   } else if (p.score != null) {
-    badges.push(`<button type="button" class="badge hot" id="scoreBadge" aria-expanded="false" aria-controls="scoreTip" title="눌러서 설명 보기">🔥 관심도 ${p.score}점 <span class="q" aria-hidden="true">?</span></button>`);
-    tips.push(`<span class="tip" id="scoreTip" role="tooltip" hidden>최근 검색량·광고 비율·단골 후기·꾸준함 등을 합산해 거품을 뺀 점수예요. 매일 새벽 3시에 갱신돼요.</span>`);
+    badges.push(`<button type="button" class="badge hot" id="scoreBadge" aria-expanded="false" aria-controls="whyPanel" title="눌러서 점수 구성 보기">🔥 관심도 ${p.score}점 <span class="q" aria-hidden="true">?</span></button>`);
     if (p.prevScore > 0 && p.prevScore !== p.score) {
       const up = p.score > p.prevScore;
       badges.push(`<span class="badge delta ${up ? "up" : "down"}" title="지난 갱신 대비">${up ? "▲" : "▼"} ${Math.abs(p.score - p.prevScore)}</span>`);
@@ -1975,7 +2044,7 @@ function openSheet(p, opts) {
     badges.push(`<span class="badge surge" title="이번 주 확인된 후기 ${sur.r7}건 · 최근 90일 평균 흐름의 ${sur.pace.toFixed(1)}배">🔥 이번 주 급상승</span>`);
   }
   if (p.adClean) {
-    badges.push(`<button type="button" class="badge clean" id="adBadge" aria-expanded="false" aria-controls="adTip" title="눌러서 기준 보기">광고 청정</button>`);
+    badges.push(`<button type="button" class="badge clean" id="adBadge" aria-expanded="false" aria-controls="adTip" title="눌러서 기준 보기">광고 표기 없음</button>`);
     tips.push(adTipHtml(p));
   } else if (p.adRatio != null && Number(p.adRatio) >= 40) {
     badges.push(`<button type="button" class="badge warn" id="adBadge" aria-expanded="false" aria-controls="adTip" title="눌러서 기준 보기">광고 많음 주의</button>`);
@@ -1993,6 +2062,8 @@ function openSheet(p, opts) {
   /* 한 줄 장점만 (영업시간·휴무·주차는 아래 '매장 정보'에 있으므로 중복 표기하지 않음) */
   $("sSummary").textContent = p.oneLiner || "";
   $("sSummary").hidden = !p.oneLiner;
+  renderWhy(p);
+  renderVoteBar(p);
   updateSaveBtn(p);
 
   const call = $("callBtn");
@@ -2190,15 +2261,10 @@ function positionTip() {
   if (!tip || !btn || !box) return;
   tip.style.setProperty("--tip-arrow", Math.max(14, btn.offsetLeft + 8) + "px");
 }
-function closeScoreTip() { const t = $("scoreTip"), b = $("scoreBadge"); if (t) t.hidden = true; if (b) b.setAttribute("aria-expanded", "false"); }
+function closeScoreTip() { const t = $("scoreTip"); if (t) t.hidden = true; }
 function toggleScoreTip() {
-  const tip = $("scoreTip"), btn = $("scoreBadge");
-  if (!tip || !btn) return;
-  const open = tip.hidden;
-  closeBlogTip(); closeAdTip();
-  tip.hidden = !open;
-  btn.setAttribute("aria-expanded", String(open));
-  if (open) positionTip();
+  /* v29: 점수 배지의 ?는 말풍선 대신 '왜 이 순위인가' 패널을 연다 */
+  toggleWhy();
 }
 function blogTipHtml(p, blogUrl) {
   const blogs = (p.blogs || []).slice(0, 5);
@@ -2213,7 +2279,7 @@ function positionBlogTip() {
   tip.style.setProperty("--tip-arrow", Math.max(14, btn.offsetLeft + 8) + "px");
 }
 function closeBlogTip() { const t = $("blogTip"), b = $("blogBadge"); if (t) t.hidden = true; if (b) b.setAttribute("aria-expanded", "false"); }
-/* 광고 청정/주의 말풍선 */
+/* 광고 표기 없음/주의 말풍선 */
 function adTipHtml(p) {
   const n = Math.max(0, Number(p.recent7) || (p.blogs || []).length || 0);
   const ratio = p.adRatio != null ? Number(p.adRatio) : null;
@@ -2259,6 +2325,189 @@ function toggleBlogTip() {
   tip.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   if (open) positionBlogTip();
+}
+
+/* ===== 9-b. v29: 점수 구성(왜 이 순위인가) · 가봤어요 투표 ===== */
+function fmtPt(v, sign) {
+  if (v == null || v === "" || isNaN(Number(v))) return "";
+  const n = Number(v);
+  const a = Math.abs(n);
+  const s = a >= 10 ? String(Math.round(a)) : (Math.round(a * 10) / 10).toFixed(1).replace(/\.0$/, "");
+  return (n < 0 ? "-" : sign && n > 0 ? "+" : "") + s;
+}
+
+function whyPanelHtml(p) {
+  const sp = p.parts || {};
+  const d = sp.score_detail && typeof sp.score_detail === "object" ? sp.score_detail : null;
+  const num = (v) => (v == null || v === "" || isNaN(Number(v)) ? null : Number(v));
+  const reportBtn = `<div class="why-foot"><button type="button" class="linkbtn" id="rankOpen">⚠ 이 순위 이상해요</button>`
+    + `<div class="rank-form" id="rankForm" hidden><p class="rank-q">어떤 점이 이상한가요?</p>`
+    + `<div class="rchips">`
+    + `<button type="button" class="rchip" data-reason="이름이 다른 가게와 섞인 것 같아요">이름이 섞임</button>`
+    + `<button type="button" class="rchip" data-reason="후기가 실제 매장과 달라요">후기가 실제와 다름</button>`
+    + `<button type="button" class="rchip" data-reason="폐업했거나 다른 곳으로 이전했어요">폐업·이전</button>`
+    + `</div><textarea class="rank-note" id="rankNote" rows="2" maxlength="300" placeholder="더 알려줄 내용 (선택)"></textarea>`
+    + `<div class="rank-actions"><button type="button" class="rank-send" id="rankSend">보내기</button><button type="button" class="linkbtn" id="rankCancel">취소</button></div>`
+    + `</div></div>`;
+  const low = p.lowData
+    ? `<p class="why-warn">최근 90일 안에 확인된 관련 후기가 ${p.n90 != null ? p.n90 : p.sample}건뿐이라 점수·순위에서 빠져 있어요. 아래는 점수 계산에 쓰인 실제 값이에요.</p>`
+    : "";
+  if (!d) {
+    const bits = [];
+    if (num(sp.recent7) != null) bits.push(`최근 7일 후기 ${fmtPt(sp.recent7)}건`);
+    if (num(sp.n90) != null) bits.push(`최근 90일 글 ${fmtPt(sp.n90)}건`);
+    if (num(sp.sat_pct) != null || num(sp.comp_pct) != null) bits.push(`만족 ${fmtPt(sp.sat_pct) || 0}% · 불만 ${fmtPt(sp.comp_pct) || 0}%`);
+    if (num(sp.ad_pct) != null) bits.push(`광고 ${fmtPt(sp.ad_pct)}%`);
+    if (num(sp.pattern_pct) != null) bits.push(`비슷한 제목 ${fmtPt(sp.pattern_pct)}%`);
+    return `${low}<p class="why-head">항목별 점수는 매일 새벽 3시 갱신 때 함께 저장돼요. 그때까지는 실제로 확인된 값만 보여드릴게요.</p>`
+      + (bits.length ? `<p class="why-facts">${bits.join(" · ")}</p>` : "") + reportBtn;
+  }
+  const rows = [];
+  const push = (label, v, max, sub, forceNeg) => {
+    const n = num(v);
+    if (n == null) return;
+    const w = Math.max(0, Math.min(100, (Math.abs(n) / max) * 100));
+    const cls = forceNeg || n < 0 ? "neg" : n === 0 ? "zero" : "";
+    rows.push(`<div class="part ${cls}"><span class="pl">${label}</span><span class="pv">${fmtPt(n)}</span><span class="ps">${sub}</span><span class="track"><i class="fill" style="width:${w.toFixed(1)}%"></i></span></div>`);
+  };
+  const sus = num(sp.sustain);
+  push("검색 관심도", d.search, 20, `지역 기준 키워드 대비 ${fmtPt(p.search)}`);
+  push("최근 7일 실제 후기", d.blog7, 28, `광고를 뺀 최근 7일 후기 ${fmtPt(sp.recent7) || 0}건`);
+  push("최근 90일 활성도", d.active90, 22, `최근 90일 글 ${fmtPt(sp.n90) || 0}건`);
+  push("만족 vs 불만", d.taste, 15, `만족 ${fmtPt(sp.sat_pct) || 0}% · 불만 ${fmtPt(sp.comp_pct) || 0}% 후기 언급`);
+  push("꾸준함 (7일/30일)", d.steady, 10, sus == null ? "검색 추이를 판단할 수 없어 중간값" : sus > 1.8 ? `${fmtPt(sus)}배로 갑자기 몰려 절반만 반영` : `최근 7일/30일 ${fmtPt(sus)}배`);
+  push("광고 표기 없음", d.clean, 5, `광고 비율 ${fmtPt(sp.ad_pct) || 0}%`);
+  const pen = (num(d.ad_pen) || 0) + (num(d.pattern_pen) || 0);
+  push("광고·판박이 감점", pen, 30, `광고 ${fmtPt(sp.ad_pct) || 0}% · 비슷한 제목 ${fmtPt(sp.pattern_pct) || 0}%`, true);
+  const total = ["search", "blog7", "active90", "taste", "steady", "clean", "ad_pen", "pattern_pen"].reduce((a, k) => a + (num(d[k]) || 0), 0);
+  const n = num(sp.sample) || 0;
+  const damp = n > 0 && n < 20 ? 0.7 + 0.015 * n : 1;
+  const scoreTxt = p.score != null ? `${p.score}점` : "-";
+  const totalLine = damp < 1
+    ? `항목 합계 ${fmtPt(total)}점 → 표본 ${n}건 보정(×${damp.toFixed(2)}) → <b>${scoreTxt}</b>`
+    : `항목 합계 ${fmtPt(total)}점 → <b>${scoreTxt}</b>`;
+  return `${low}${rows.join("")}<div class="why-total">${totalLine}</div>`
+    + `<p class="why-src">출처: 네이버 블로그 검색 결과 · 데이터랩 검색어 트렌드 · 매일 새벽 3시 갱신</p>${reportBtn}`;
+}
+
+function renderWhy(p) {
+  const btn = $("whyBtn"), panel = $("whyPanel");
+  if (!btn || !panel) return;
+  btn.setAttribute("aria-expanded", "false");
+  panel.hidden = true;
+  panel.innerHTML = whyPanelHtml(p);
+  RANK_REASON = "";
+}
+function toggleWhy(force) {
+  const btn = $("whyBtn"), panel = $("whyPanel");
+  if (!btn || !panel || !SELECTED) return;
+  const open = typeof force === "boolean" ? force : panel.hidden;
+  panel.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  const sb = $("scoreBadge");
+  if (sb) sb.setAttribute("aria-expanded", String(open));
+  if (open) {
+    closeBlogTip(); closeAdTip();
+    requestAnimationFrame(() => {
+      try { panel.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { panel.scrollIntoView(false); }
+    });
+  }
+}
+
+/* ISO 주차 키 (한 기기당 매장별 주 1회 제한) */
+function weekKey(d) {
+  const t = new Date((d || new Date()).getTime());
+  const u = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()));
+  const day = u.getUTCDay() || 7;
+  u.setUTCDate(u.getUTCDate() + 4 - day);
+  const y = u.getUTCFullYear();
+  const w = Math.ceil(((u - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7);
+  return `${y}-W${String(w).padStart(2, "0")}`;
+}
+function clientId() {
+  let id = lsGet(K.client, null);
+  if (typeof id !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(id)) {
+    id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    lsSet(K.client, id);
+  }
+  return id;
+}
+function renderVoteBar(p) {
+  if (!p) return;
+  const v = VOTES[Number(p.id)] || { up: 0, down: 0 };
+  const mine = (MY_VOTES[weekKey()] || {})[p.id];
+  const set = (id, cntId, cnt, val) => {
+    const b = $(id), c = $(cntId);
+    if (!b || !c) return;
+    b.disabled = false;
+    b.setAttribute("aria-pressed", String(mine === val));
+    if (VOTES_OK && cnt > 0) { c.hidden = false; c.textContent = cnt > 999 ? "999+" : String(cnt); }
+    else { c.hidden = true; c.textContent = "0"; }
+  };
+  set("voteUpBtn", "voteUpCnt", v.up, 1);
+  set("voteDownBtn", "voteDownCnt", v.down, -1);
+  $("voteNote").textContent = mine
+    ? (mine > 0 ? "이번 주에 '가봤어요'로 남겼어요 · 다음 주에 다시 고를 수 있어요" : "이번 주에 '아쉬워요'로 남겼어요 · 다음 주에 다시 고를 수 있어요")
+    : "직접 다녀온 사람만 · 한 기기당 매장별 주 1회";
+}
+async function loadVotes() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/place_vote_counts?select=place_id,up,down`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const rows = await res.json();
+    const next = {};
+    (Array.isArray(rows) ? rows : []).forEach((r) => {
+      next[Number(r.place_id)] = { up: Number(r.up) || 0, down: Number(r.down) || 0 };
+    });
+    VOTES = next;
+    VOTES_OK = true;
+    if (SELECTED) renderVoteBar(SELECTED);
+  } catch (e) {
+    console.warn("투표 집계를 불러오지 못했어요:", e);
+    VOTES_OK = false;
+  }
+}
+async function castVote(val) {
+  const p = SELECTED;
+  if (!p || !val) return;
+  const wk = weekKey();
+  const mine = MY_VOTES[wk] || (MY_VOTES[wk] = {});
+  if (mine[p.id]) {
+    buzz(10);
+    toast(mine[p.id] === val ? "이번 주에 이미 투표했어요" : "이번 주에는 한 번만 투표할 수 있어요 · 다음 주에 바꿀 수 있어요");
+    return;
+  }
+  [$("voteUpBtn"), $("voteDownBtn")].forEach((b) => { if (b) b.disabled = true; });
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/place_votes`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ place_id: p.id, vote: val, client_id: clientId(), week_key: wk })
+    });
+    if (res.status === 409) {
+      mine[p.id] = val;
+      lsSet(K.votes, MY_VOTES);
+      toast("이번 주에 이미 투표했어요");
+    } else if (!res.ok) {
+      throw new Error("HTTP " + res.status);
+    } else {
+      mine[p.id] = val;
+      lsSet(K.votes, MY_VOTES);
+      if (VOTES_OK) {
+        const c = VOTES[p.id] || (VOTES[p.id] = { up: 0, down: 0 });
+        if (val > 0) c.up += 1; else c.down += 1;
+      }
+      buzz(14);
+      toast(val > 0 ? "👍 가봤어요로 남겼어요" : "👎 아쉬워요로 남겼어요");
+    }
+  } catch (e) {
+    console.warn("투표 저장 실패", e);
+    toast("투표를 보내지 못했어요 · 잠시 뒤 다시 시도해 주세요");
+  }
+  renderVoteBar(p);
 }
 
 /* ===== 10. 사진 라이트박스 ===== */
@@ -2815,6 +3064,14 @@ function openReport(kind, place) {
   $("repSubmit").disabled = false;
   openModal("reportModal");
 }
+async function postReport(body) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/reports`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+}
 async function submitReport() {
   const st = reportState();
   if (st.count >= 2) { toast("오늘 제보 2건을 다 보냈어요"); return; }
@@ -2836,12 +3093,7 @@ async function submitReport() {
   };
   $("repSubmit").disabled = true;
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/reports`, {
-      method: "POST",
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify(body)
-    });
-    if (!res.ok) throw new Error("HTTP " + res.status);
+    await postReport(body);
     lsSet(K.reports, { date: st.date, count: st.count + 1 });
     closeModal("reportModal");
     toast("제보 접수됐어요 · 검토 후 반영돼요");
@@ -2849,6 +3101,42 @@ async function submitReport() {
     console.error("제보 전송 실패", e);
     toast("제보를 보내지 못했어요. 잠시 뒤 다시 시도해 주세요");
     $("repSubmit").disabled = false;
+  }
+}
+
+/* v29: '이 순위 이상해요' — 점수 구성 패널에서 바로 접수 (기존 reports 테이블) */
+async function sendRankReport() {
+  const p = SELECTED;
+  if (!p) return;
+  const st = reportState();
+  if (st.count >= 2) { toast("오늘 제보 2건을 다 보냈어요 · 내일 다시 보낼 수 있어요"); return; }
+  if (!RANK_REASON) { toast("어떤 점이 이상한지 하나 골라 주세요"); return; }
+  const note = ((($("rankNote") || {}).value) || "").trim().slice(0, 200);
+  const content = `[순위 이상해요] ${RANK_REASON}${note ? " · " + note : ""}`.slice(0, 1000);
+  const body = {
+    place_id: p.id,
+    place_name: p.name,
+    report_type: "edit",
+    content,
+    photo_name: null,
+    lat: p.lat,
+    lng: p.lng,
+    status: "pending"
+  };
+  const btn = $("rankSend");
+  if (btn) btn.disabled = true;
+  try {
+    await postReport(body);
+    lsSet(K.reports, { date: st.date, count: st.count + 1 });
+    buzz(14);
+    toast("접수했어요 · 검토 후 순위를 다시 매길게요");
+    const form = $("rankForm");
+    if (form) form.innerHTML = `<p class="rank-done">✓ 접수했어요 · 검토 후 순위에 반영할게요</p>`;
+    RANK_REASON = "";
+  } catch (e) {
+    console.error("순위 제보 전송 실패", e);
+    toast("보내지 못했어요 · 잠시 뒤 다시 시도해 주세요");
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -3170,6 +3458,31 @@ function init() {
     else if (e.target.closest("#blogBadge")) { e.stopPropagation(); toggleBlogTip(); }
     else if (e.target.closest("#adBadge")) { e.stopPropagation(); toggleAdTip(); }
   });
+  /* v29: 왜 이 순위인가 패널 + 이 순위 이상해요 */
+  $("whyBtn").addEventListener("click", () => toggleWhy());
+  $("whyPanel").addEventListener("click", (e) => {
+    const openBtn = e.target.closest("#rankOpen");
+    if (openBtn) {
+      const form = $("rankForm");
+      if (form) form.hidden = !form.hidden;
+      return;
+    }
+    const chip = e.target.closest(".rchip");
+    if (chip) {
+      RANK_REASON = chip.dataset.reason || "";
+      $("whyPanel").querySelectorAll(".rchip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+      return;
+    }
+    if (e.target.closest("#rankSend")) { sendRankReport(); return; }
+    if (e.target.closest("#rankCancel")) {
+      const form = $("rankForm");
+      if (form) form.hidden = true;
+      RANK_REASON = "";
+      $("whyPanel").querySelectorAll(".rchip").forEach((c) => c.setAttribute("aria-pressed", "false"));
+    }
+  });
+  $("voteUpBtn").addEventListener("click", () => castVote(1));
+  $("voteDownBtn").addEventListener("click", () => castVote(-1));
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#scoreBadge") && !e.target.closest("#scoreTip")) closeScoreTip();
     if (!e.target.closest("#blogBadge") && !e.target.closest("#blogTip")) closeBlogTip();
@@ -3558,7 +3871,7 @@ if (!KAKAO_KEY || KAKAO_KEY.startsWith("여기에")) {
 } else {
   const s = document.createElement("script");
   s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_KEY}&autoload=false`;
-  s.onload = () => kakao.maps.load(async () => { await loadPlaces(); init(); });
+  s.onload = () => kakao.maps.load(async () => { await loadPlaces(); init(); loadVotes(); });
   s.onerror = () => {
     $("nTitle").textContent = "카카오 지도를 불러오지 못했어요";
     $("nBody").innerHTML = "현재 주소: <code>" + location.origin + "</code><br>이 주소가 카카오 콘솔 Web 플랫폼에 등록돼 있는지 확인해주세요.";
