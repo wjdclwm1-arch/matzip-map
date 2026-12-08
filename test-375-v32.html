@@ -91,23 +91,32 @@ window.__state = () => {
   };
 };
 
-window.__statusAll = () => {
-  const w = f0.contentWindow, d = f0.contentDocument;
-  if (!w || !w.PLACES) return "no places";
-  return w.PLACES.map((p) => ({
-    id: p.id, name: p.name,
-    st: w.__matzip.statusOf(p),
-    live: (w.__matzip.liveInfo(p) || {}).text || null,
-    hours: p.hours || null
-  }));
+window.__statusAll = async () => {
+  const w = f0.contentWindow;
+  if (!w || !w.__matzip) return "not ready";
+  const key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9oYmlmb215eHpzZmtvZ2tnc210Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MzIzOTcsImV4cCI6MjExMjEwODM5N30.ThF8fx6Z4ht_IK59t0PPrH4Fj0xxDTn6VJkTc3VFcrg";
+  const res = await fetch("https://ohbifomyxzsfkogkgsmt.supabase.co/rest/v1/places?select=id,name,hours,closed_days,break_end&is_active=eq.true&order=id", { headers: { apikey: key, Authorization: "Bearer " + key } });
+  const rows = await res.json();
+  const g = {};
+  rows.forEach((r) => { const st = w.__matzip.statusOf({ hours: r.hours, closed: r.closed_days }); (g[st] = g[st] || []).push(r.id + ":" + r.name); });
+  return { now: new Date().toString(), total: rows.length, groups: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, { n: v.length, first: v.slice(0, 6) }])) };
 };
 
-window.__openPlace = (name) => {
-  const w = f0.contentWindow;
-  if (!w || !w.PLACES) return "no places";
-  const p = w.PLACES.find((x) => (x.name || "").includes(name));
-  if (!p) return "not found: " + name;
-  try { w.focusPlace(p); return "opened " + p.name + " (" + p.id + ")"; } catch (e) { return "err " + e.message; }
+/* 매장 열기: 실제 사용자 경로(검색 → 결과 탭) 그대로 */
+window.__openPlace = (q) => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  if (!w || !w.openSearch) return "not ready";
+  try {
+    w.openSearch();
+    const inp = d.getElementById("searchInput");
+    inp.value = q;
+    inp.dispatchEvent(new w.Event("input", { bubbles: true }));
+    const row = d.querySelector("#searchDrop .sd-row");
+    if (!row) return "no hit: " + q;
+    const label = row.innerText.replace(/\s+/g, " ").trim();
+    row.click();
+    return "opened " + label;
+  } catch (e) { return "err " + e.message; }
 };
 
 /* 실제 탭과 같은 click 이벤트 */
