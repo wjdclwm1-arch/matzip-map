@@ -130,7 +130,8 @@ def keywords_for(p):
     br = branch_of(name)
     if br and SIBLINGS.get(_norm(core), 1) >= 2:
         stem = re.sub(r"^원주", "", br[:-1]) or br[:-1]          # 원주혁신점 → 혁신
-        kws = [f"{area} {core} {stem}점", f"{core} {stem}점", f"{area} {name}"]
+        # 사람들이 실제로 치는 여러 표기: '쿠우쿠우 혁신점', '쿠우쿠우 혁신', '혁신 쿠우쿠우', '원주 혁신 쿠우쿠우'
+        kws = [f"{area} {core} {stem}점", f"{core} {stem}점", f"{core} {stem}", f"{stem} {core}", f"{area} {stem} {core}"]
         return list(dict.fromkeys(kws))[:5]
     kws = [f"{area} {name}"]
     if core and core != name:

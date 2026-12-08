@@ -93,6 +93,16 @@ def branch_of(name):
     return ""
 
 
+def biz_of(name):
+    """이름 앞에 붙은 업종 단어(카페, 이자카야 …). 없으면 빈 문자열."""
+    n = (name or "").replace("(샘플)", "").strip()
+    br = branch_of(n)
+    if br and n.endswith(br):
+        n = n[:-len(br)].strip() or n
+    toks = n.split()
+    return toks[0] if len(toks) > 1 and toks[0] in BIZ_WORDS else ""
+
+
 def core_of(name):
     """매장의 핵심 이름. 지점 표기는 떼고, 앞의 지역명·업종 단어(강남, 카페, 이자카야 …)는 건너뛴다."""
     n = (name or "").replace("(샘플)", "").strip()
@@ -311,6 +321,9 @@ def main():
         custom = [k.strip() for k in (p.get("search_keywords") or "").split(",") if k.strip()]
         queries = [f"{area} {name}"]
         core = core_of(name)
+        biz = biz_of(name)
+        if biz and core:
+            queries.append(f"{area} {biz} {core}")    # 블로거가 '이자카야 예주'처럼 업종과 함께 쓰는 표기
         if core and core != name:
             queries.append(f"{area} {core}")          # 지점명까지 붙이면 결과가 메마르는 가게 보완
         if custom:
