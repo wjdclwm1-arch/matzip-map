@@ -287,9 +287,10 @@ def score_item(it, core, branch, area, full_name=""):
     if not any(kw in tnorm for kw in FOOD_WORDS) and not any(h in lhost for h in TRUSTED_HOST_PARTS):
         return 0, None, "음식 관련 근거 없음"
     # 상호가 흔한 낱말이면 다른 지역 같은 이름 매장·다른 업종이 섞이므로 지역명(또는 지점명)을 함께 요구한다.
-    # (매장 정보·예약 플랫폼 이미지는 해당 매장 페이지 사진이라 예외)
+    # (매장 정보·예약 플랫폼 이미지라도 제목이 매장명과 꼭 같은 경우만 예외)
+    title_is_exact = norm(title) == norm(full_name or core)
     if (not has_area and not (branch_n and branch_n in tnorm)
-            and not any(h in lhost for h in PLACE_HOST_PARTS)):
+            and not (title_is_exact and any(h in lhost for h in PLACE_HOST_PARTS))):
         return 0, None, "지역·지점 불일치"
 
     others = other_branch(title, branch, full_name or core)
@@ -350,38 +351,37 @@ def pick_photos(candidates, limit=PHOTOS_PER_PLACE):
 def core_in_title(title, core, core_wo_area, area="", branch=""):
     """상호가 제목에 '한 낱말로' 들어 있는지 본다.
 
-    '디자인투모로우'(다른 업체), '투모로우앤컴퍼니', '투모로우짐'(헬스장)처럼
-    상호가 긴 다른 낱말 안에 붙어 있는 경우를 걸러낸다.
-    '달빛에구운고등어우산점'이나 '원주달빛에구운고등어'처럼 지점명·지역명이
-    붙은 경우는 살린다.
+    '디자인투모로우'(다른 업체), '투모로우짐'(헬스장), '투모로우앤컴퍼니'처럼
+    상호가 긴 다른 낱말 안에 붙은 경우를 걸러낸다.
+    '원주 치악녹각삼계탕 메뉴'처럼 앞뒤가 띄어져 있거나,
+    '달빛에구운고등어우산점'처럼 지점명이 붙은 경우는 살린다.
+    (상호 안의 띄어쓰기는 무시한다: '달빛에 구운 고등어')
     """
-    t = norm(title)
-    area_n = norm(area)
+    raw = clean_text(title)
+    area_txt = clean_text(area)
     branch_n = norm(branch)
     for c in (core, core_wo_area):
-        c = norm(c)
-        if len(c) < 2:
+        c = clean_text(c)
+        chars = [ch for ch in c if not ch.isspace()]
+        if len(chars) < 2:
             continue
-        start = 0
-        while True:
-            idx = t.find(c, start)
-            if idx < 0:
-                break
-            before = t[:idx]
-            prev = before[-1] if before else ""
-            before_ok = (not prev) or (not ("가" <= prev <= "힣"))
-            if not before_ok and area_n and before.endswith(area_n):
+        pat = r"\s*".join(re.escape(ch) for ch in chars)
+        for m in re.finditer(pat, raw):
+            i, j = m.span()
+            prev = raw[i - 1] if i > 0 else ""
+            nxt = raw[j:j + 1]
+            before_ok = (not prev) or not ("가" <= prev <= "힣")
+            if not before_ok and area_txt and raw[:i].rstrip().endswith(area_txt):
                 before_ok = True
-            after = t[idx + len(c):]
-            after_ok = (not after) or (not ("가" <= after[0] <= "힣"))
+            after_ok = (not nxt) or not ("가" <= nxt <= "힣")
             if not after_ok:
-                if branch_n and after.startswith(branch_n):
+                rest = raw[j:].lstrip()
+                if branch_n and norm(rest).startswith(branch_n):
                     after_ok = True
-                elif not branch_n and re.match(r"(?:본점|지점)", after):
+                elif not branch_n and re.match(r"(?:본점|지점)", rest):
                     after_ok = True
             if before_ok and after_ok:
                 return True
-            start = idx + 1
     return False
 
 
