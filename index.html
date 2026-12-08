@@ -1731,7 +1731,7 @@ function makeCluster(group) {
   el.title = group.items.map((p) => p.name).join(", ");
   el.setAttribute("role", "button");
   el.tabIndex = 0;
-  el.setAttribute("aria-label", `겹친 매장 ${group.items.length}곳 목록 열기`);
+  el.setAttribute("aria-label", atMax ? `겹친 매장 ${group.items.length}곳 목록 열기` : `겹친 매장 ${group.items.length}곳 확대하기`);
   const openListOrZoom = (e) => {
     if (e) {
       if (e.stopPropagation) e.stopPropagation();
