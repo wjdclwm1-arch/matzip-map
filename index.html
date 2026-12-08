@@ -2031,7 +2031,8 @@ function openSheet(p, opts) {
     badges.push(`<button type="button" class="badge hot" id="scoreBadge" aria-expanded="false" aria-controls="whyPanel" title="눌러서 점수 구성 보기">🔥 관심도 ${p.score}점 <span class="q" aria-hidden="true">?</span></button>`);
     if (p.prevScore > 0 && p.prevScore !== p.score) {
       const up = p.score > p.prevScore;
-      badges.push(`<span class="badge delta ${up ? "up" : "down"}" title="지난 갱신 대비">${up ? "▲" : "▼"} ${Math.abs(p.score - p.prevScore)}</span>`);
+      badges.push(`<button type="button" class="badge delta ${up ? "up" : "down"}" id="deltaBadge" aria-expanded="false" aria-controls="deltaTip" title="눌러서 직전 갱신 대비 점수 변화 보기">${up ? "▲" : "▼"} ${Math.abs(p.score - p.prevScore)}</button>`);
+      tips.push(deltaTipHtml(p));
     }
   }
   const sur = surgeInfo(p);
@@ -2238,7 +2239,7 @@ function setStage(s, animate) {
 }
 function closeSheet() {
   if (stage === "closed") return;
-  closeScoreTip(); closeBlogTip(); closeAdTip();
+  closeScoreTip(); closeBlogTip(); closeAdTip(); closeDeltaTip();
   setStage("closed");
   SELECTED = null;
   $("sheet").setAttribute("aria-modal", "false");
@@ -2306,17 +2307,42 @@ function toggleAdTip() {
   const tip = $("adTip"), btn = $("adBadge");
   if (!tip || !btn) return;
   const open = tip.hidden;
-  closeScoreTip(); closeBlogTip();
+  closeScoreTip(); closeBlogTip(); closeDeltaTip();
   tip.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   if (open) positionAdTip();
+}
+/* v30c: 점수 변동 배지(▲/▼) 설명 말풍선 */
+function deltaTipHtml(p) {
+  const cur = Number(p.score) || 0;
+  const prev = Number(p.prevScore) || 0;
+  const diff = cur - prev;
+  const up = diff > 0;
+  const n = Math.abs(diff);
+  const text = `직전 갱신(어제 새벽) 대비 관심도 점수가 ${n}점 ${up ? "올랐어요" : "내렸어요"} (이전 ${prev}점 → 현재 ${cur}점). 점수는 매일 새벽 3시에 새로 계산해요.`;
+  return `<span class="tip" id="deltaTip" role="tooltip" hidden>${escapeHtml(text)}</span>`;
+}
+function positionDeltaTip() {
+  const tip = $("deltaTip"), btn = $("deltaBadge"), box = $("sBadges");
+  if (!tip || !btn || !box) return;
+  tip.style.setProperty("--tip-arrow", Math.max(14, btn.offsetLeft + 8) + "px");
+}
+function closeDeltaTip() { const t = $("deltaTip"), b = $("deltaBadge"); if (t) t.hidden = true; if (b) b.setAttribute("aria-expanded", "false"); }
+function toggleDeltaTip() {
+  const tip = $("deltaTip"), btn = $("deltaBadge");
+  if (!tip || !btn) return;
+  const open = tip.hidden;
+  closeScoreTip(); closeBlogTip(); closeAdTip();
+  tip.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  if (open) positionDeltaTip();
 }
 
 function toggleBlogTip() {
   const tip = $("blogTip"), btn = $("blogBadge");
   if (!tip || !btn) return;
   const open = tip.hidden;
-  closeScoreTip(); closeAdTip();
+  closeScoreTip(); closeAdTip(); closeDeltaTip();
   tip.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   if (open) positionBlogTip();
@@ -2403,7 +2429,7 @@ function toggleWhy(force) {
   const sb = $("scoreBadge");
   if (sb) sb.setAttribute("aria-expanded", String(open));
   if (open) {
-    closeBlogTip(); closeAdTip();
+    closeBlogTip(); closeAdTip(); closeDeltaTip();
     requestAnimationFrame(() => {
       try { panel.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { panel.scrollIntoView(false); }
     });
@@ -3451,6 +3477,7 @@ function init() {
   });
   $("sBadges").addEventListener("click", (e) => {
     if (e.target.closest("#scoreBadge")) { e.stopPropagation(); toggleScoreTip(); }
+    else if (e.target.closest("#deltaBadge")) { e.stopPropagation(); toggleDeltaTip(); }
     else if (e.target.closest("#blogBadge")) { e.stopPropagation(); toggleBlogTip(); }
     else if (e.target.closest("#adBadge")) { e.stopPropagation(); toggleAdTip(); }
   });
@@ -3480,6 +3507,7 @@ function init() {
   $("voteDownBtn").addEventListener("click", () => castVote(-1));
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#scoreBadge") && !e.target.closest("#scoreTip")) closeScoreTip();
+    if (!e.target.closest("#deltaBadge") && !e.target.closest("#deltaTip")) closeDeltaTip();
     if (!e.target.closest("#blogBadge") && !e.target.closest("#blogTip")) closeBlogTip();
     if (!e.target.closest("#adBadge") && !e.target.closest("#adTip")) closeAdTip();
     if (!e.target.closest("#menuPanel") && !e.target.closest("#btnMenu")) closeMenu();
@@ -3491,6 +3519,7 @@ function init() {
     const tip = $("scoreTip"); if (tip && !tip.hidden) positionTip();
     const btip = $("blogTip"); if (btip && !btip.hidden) positionBlogTip();
     const atip = $("adTip"); if (atip && !atip.hidden) positionAdTip();
+    const dtip = $("deltaTip"); if (dtip && !dtip.hidden) positionDeltaTip();
     renderMarkers();
     if (stage !== "closed") setStage(stage);
   });

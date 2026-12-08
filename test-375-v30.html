@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><meta charset="utf-8"><title>375px · v30 시트 상단 버튼 정리 + 투표 영역 아래로 이동 확인</title>
+<html lang="ko"><meta charset="utf-8"><title>375px · v30 시트 상단 버튼 정리 · 투표 아래로 · 점수 변동 배지 설명</title>
 <style>
   body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
   .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
@@ -72,6 +72,18 @@ window.__state = () => {
     whyPanel: why ? { hidden: why.hidden, rect: whyRect, text: why.innerText.replace(/\s+/g, " ").trim().slice(0, 900), parts: [...why.querySelectorAll(".part")].map((p) => p.innerText.replace(/\s+/g, " ").trim()) } : null,
     addrY: addr ? big(addr.getBoundingClientRect()).y : null,
     bodyScrollTop: body ? Math.round(body.scrollTop) : null,
+    deltaCandidates: (w.PLACES || []).filter((x) => Number(x.prevScore) > 0 && Number(x.prevScore) !== Number(x.score)).map((x) => ({ id: x.id, name: x.name, prev: x.prevScore, cur: x.score })).slice(0, 8),
+    delta: (() => {
+      const b = el("deltaBadge"), t = el("deltaTip");
+      return {
+        exists: !!b,
+        text: b ? b.textContent.replace(/\s+/g, " ").trim() : null,
+        tag: b ? b.tagName : null,
+        expanded: b ? b.getAttribute("aria-expanded") : null,
+        rect: b ? big(b.getBoundingClientRect()) : null,
+        tip: t ? { hidden: t.hidden, rect: t.hidden ? null : big(t.getBoundingClientRect()), text: t.innerText.replace(/\s+/g, " ").trim() } : null
+      };
+    })(),
     secOrder: [...d.querySelectorAll("#sheetBody > .sec")].map((s) => (s.querySelector(".sec-title") || {}).textContent ? s.querySelector(".sec-title").textContent.trim() : (s.id === "voteSec" ? "voteSec" : (s.id || "?"))),
     vote: (() => {
       const vs = el("voteSec"), up = el("voteUpBtn"), down = el("voteDownBtn"), note = el("voteNote");
@@ -99,6 +111,14 @@ window.__scrollTo = (id) => {
   const top = t.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
   body.scrollTo({ top: Math.max(0, top - 70), behavior: "instant" in body.style ? "instant" : "auto" });
   return { scrollTop: Math.round(body.scrollTop), targetTop: Math.round(top) };
+};
+
+window.__openById = async (id) => {
+  const w = f0.contentWindow;
+  if (!w || !w.PLACES) return "no places";
+  const p = w.PLACES.find((x) => Number(x.id) === Number(id));
+  if (!p) return "not found " + id;
+  try { w.focusPlace(p); return "opened " + p.name; } catch (e) { return "err " + e.message; }
 };
 
 window.__openPlace = async (name) => {
