@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><meta charset="utf-8"><title>375px · v30 시트 상단 '왜 이 순위인가' 버튼 제거·배지로 근거 열기 확인</title>
+<html lang="ko"><meta charset="utf-8"><title>375px · v30 시트 상단 버튼 정리 + 투표 영역 아래로 이동 확인</title>
 <style>
   body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
   .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
@@ -72,9 +72,33 @@ window.__state = () => {
     whyPanel: why ? { hidden: why.hidden, rect: whyRect, text: why.innerText.replace(/\s+/g, " ").trim().slice(0, 900), parts: [...why.querySelectorAll(".part")].map((p) => p.innerText.replace(/\s+/g, " ").trim()) } : null,
     addrY: addr ? big(addr.getBoundingClientRect()).y : null,
     bodyScrollTop: body ? Math.round(body.scrollTop) : null,
-    firstSecY: (() => { const s = d.querySelector("#voteSec"); return s ? big(s.getBoundingClientRect()).y : null; })(),
+    secOrder: [...d.querySelectorAll("#sheetBody > .sec")].map((s) => (s.querySelector(".sec-title") || {}).textContent ? s.querySelector(".sec-title").textContent.trim() : (s.id === "voteSec" ? "voteSec" : (s.id || "?"))),
+    vote: (() => {
+      const vs = el("voteSec"), up = el("voteUpBtn"), down = el("voteDownBtn"), note = el("voteNote");
+      const facts = el("facts");
+      if (!vs) return null;
+      return {
+        exists: true,
+        rect: big(vs.getBoundingClientRect()),
+        inViewport: (() => { const b = vs.getBoundingClientRect(); return b.top >= 0 && b.bottom <= w.innerHeight; })(),
+        belowFacts: !!(facts && facts.getBoundingClientRect().top < vs.getBoundingClientRect().top),
+        upText: up ? up.innerText.replace(/\s+/g, " ").trim() : null, upPressed: up ? up.getAttribute("aria-pressed") : null, upRect: up ? big(up.getBoundingClientRect()) : null,
+        downText: down ? down.innerText.replace(/\s+/g, " ").trim() : null, downPressed: down ? down.getAttribute("aria-pressed") : null, downRect: down ? big(down.getBoundingClientRect()) : null,
+        note: note ? note.textContent : null
+      };
+    })(),
+    firstSecY: (() => { const s = d.querySelector("#sheetBody > .sec"); return s ? big(s.getBoundingClientRect()).y : null; })(),
     errors: [...wErrors, ...cErrors].filter((m) => !/ResizeObserver/i.test(m)).slice(0, 10)
   };
+};
+
+window.__scrollTo = (id) => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const body = d.getElementById("sheetBody"), t = d.getElementById(id);
+  if (!body || !t) return "missing";
+  const top = t.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+  body.scrollTo({ top: Math.max(0, top - 70), behavior: "instant" in body.style ? "instant" : "auto" });
+  return { scrollTop: Math.round(body.scrollTop), targetTop: Math.round(top) };
 };
 
 window.__openPlace = async (name) => {
