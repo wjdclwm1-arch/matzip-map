@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px · v33 영문 상태 배지(OPEN/BREAK/CLOSE/HOLIDAY) + 설명 말풍선</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1200px; color: #8f9; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab" id="lab">① 375×812 · 라이브 지도 (v33)</div><iframe id="f0"></iframe></div>
+</div>
+<pre id="out">loading…</pre>
+<script>
+/* v33 확인 하네스: 영문 상태 배지 4종 + 배지 탭 설명 말풍선 */
+const q = new URLSearchParams(location.search);
+const f0 = document.getElementById("f0");
+const out = document.getElementById("out");
+const wErrors = [];
+const cErrors = [];
+const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9oYmlmb215eHpzZmtvZ2tnc210Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MzIzOTcsImV4cCI6MjExMjEwODM5N30.ThF8fx6Z4ht_IK59t0PPrH4Fj0xxDTn6VJkTc3VFcrg";
+window.addEventListener("error", (e) => wErrors.push("parent error: " + (e.message || e.type)));
+f0.src = "./index.html?v=33&r=" + Date.now() + (q.get("place") ? "&place=" + encodeURIComponent(q.get("place")) : "");
+
+f0.addEventListener("load", () => {
+  let w;
+  try { w = f0.contentWindow; } catch (e) { return; }
+  w.addEventListener("error", (e) => wErrors.push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => wErrors.push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+  try {
+    const oc = w.console;
+    ["error", "warn"].forEach((k) => {
+      const orig = oc[k].bind(oc);
+      oc[k] = function (...a) { try { cErrors.push(k + ": " + a.map((x) => (x && x.message) || String(x)).join(" ")); } catch (e) {} return orig(...a); };
+    });
+  } catch (e) {}
+});
+
+const r1 = (n) => +Number(n).toFixed(1);
+const frameOffset = () => { const b = f0.getBoundingClientRect(); return { left: r1(b.left), top: r1(b.top), w: r1(b.width), h: r1(b.height) }; };
+
+window.__state = () => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const off = frameOffset();
+  const el = (id) => d.getElementById(id);
+  const badge = el("sStatus");
+  const tip = el("statusTip");
+  const tipBox = tip && !tip.hidden ? tip.getBoundingClientRect() : null;
+  const cs = tip ? getComputedStyle(tip) : null;
+  return {
+    vw: w.innerWidth, vh: w.innerHeight,
+    scrollW: d.documentElement.scrollWidth,
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    places: (w.PLACES || []).length,
+    sheetOpen: el("sheet").classList.contains("open"),
+    sheetName: (el("sName") || {}).textContent,
+    sheetH: r1(el("sheet").getBoundingClientRect().height),
+    sheetTop: r1(off.top + el("sheet").getBoundingClientRect().top),
+    badge: badge ? {
+      hidden: badge.hidden, tag: badge.tagName, text: badge.textContent, cls: badge.className,
+      title: badge.title, aria: badge.getAttribute("aria-label"),
+      expanded: badge.getAttribute("aria-expanded"),
+      color: getComputedStyle(badge).color, bg: getComputedStyle(badge).backgroundColor,
+      x: r1(off.left + badge.getBoundingClientRect().left), w: r1(badge.getBoundingClientRect().width)
+    } : null,
+    liveNote: (el("liveInline") || {}).textContent,
+    tip: tip ? {
+      hidden: tip.hidden,
+      text: tip.innerText.replace(/\s+/g, " ").trim(),
+      left: tipBox ? r1(off.left + tipBox.left) : null,
+      right: tipBox ? r1(off.left + tipBox.right) : null,
+      top: tipBox ? r1(off.top + tipBox.top) : null,
+      w: tipBox ? r1(tipBox.width) : null,
+      h: tipBox ? r1(tipBox.height) : null,
+      insideViewport: tipBox ? (tipBox.left >= 0 && tipBox.right <= w.innerWidth + 0.5) : null,
+      arrow: cs ? cs.getPropertyValue("--tip-arrow").trim() : null,
+      legend: [...d.querySelectorAll("#statusTip .st-legend li")].map((li) => li.innerText.replace(/\s+/g, " ").trim() + (li.classList.contains("on") ? " (현재)" : ""))
+    } : null,
+    otherTips: ["deltaTip", "adTip", "blogTip", "scoreTip"].filter((id) => { const n = el(id); return n && !n.hidden; }),
+    whyOpen: !el("whyPanel").hidden,
+    errors: [...wErrors, ...cErrors].filter((m) => !/ResizeObserver/i.test(m)).slice(0, 10)
+  };
+};
+
+/* 지금 시각 기준 상태별 매장 찾기 (앱과 같은 규칙) */
+window.__statusGroups = async () => {
+  const w = f0.contentWindow;
+  if (!w || !w.__matzip) return "not ready";
+  const res = await fetch("https://ohbifomyxzsfkogkgsmt.supabase.co/rest/v1/places?select=id,name,hours,closed_days,break_end,last_order&is_active=eq.true&order=id", { headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY } });
+  const rows = await res.json();
+  const g = {};
+  rows.forEach((r) => {
+    const p = { hours: r.hours, closed: r.closed_days, lastOrder: r.last_order };
+    const st = w.__matzip.statusOf(p);
+    (g[st] = g[st] || []).push({ id: r.id, name: r.name, hours: r.hours, brk: r.break_end });
+  });
+  return { now: new Date().toString(), total: rows.length, groups: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, { n: v.length, first: v.slice(0, 5) }])) };
+};
+
+window.__openById = (id) => {
+  const w = f0.contentWindow;
+  if (!w || !w.PLACES) return "not ready";
+  const p = w.PLACES.find((x) => x.id === Number(id));
+  if (!p) return "no place " + id;
+  w.map.setLevel(Math.min(w.map.getLevel(), 4));
+  w.focusPlace(p);
+  return "opened " + p.name;
+};
+
+window.__tapBadge = () => {
+  const d = f0.contentDocument;
+  const b = d.getElementById("sStatus");
+  if (!b || b.hidden) return "badge hidden";
+  b.click();
+  return "tapped " + b.textContent;
+};
+window.__tapOutside = () => {
+  const d = f0.contentDocument;
+  d.getElementById("sAddr").click();
+  return "tapped outside";
+};
+window.__closeSheet = () => { const w = f0.contentWindow; w.closeSheet(); return "closed"; };
+window.__tapOther = (id) => {
+  const d = f0.contentDocument;
+  const b = d.getElementById(id);
+  if (!b) return "no " + id;
+  b.click();
+  return "tapped " + id;
+};
+
+window.__paint = () => { try { out.textContent = JSON.stringify(window.__state(), null, 1); } catch (e) { out.textContent = "err " + e.message; } };
+
+(async () => {
+  for (let i = 0; i < 150; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try { if (f0.contentDocument && f0.contentDocument.querySelector(".pin")) break; } catch (e) {}
+  }
+  window.__paint();
+  setInterval(window.__paint, 2000);
+})();
+</script>
+</body>
+</html>

@@ -30,6 +30,8 @@
     --ok-soft: #e6f6ef;
     --warn: #b45309;
     --warn-soft: #fff2e2;
+    --holiday: #5b6472;
+    --holiday-soft: #edf0f4;
     --overlay: rgba(12, 16, 24, .44);
     color-scheme: light;
   }
@@ -39,6 +41,7 @@
     --shadow: 0 2px 14px rgba(0, 0, 0, .5);
     --ok: #4ad2a0; --ok-soft: #17332a;
     --warn: #fbbf24; --warn-soft: #3a2a12;
+    --holiday: #b6bdc9; --holiday-soft: #232936;
     --overlay: rgba(0, 0, 0, .62);
     color-scheme: dark;
   }
@@ -49,6 +52,7 @@
       --shadow: 0 2px 14px rgba(0, 0, 0, .5);
       --ok: #4ad2a0; --ok-soft: #17332a;
       --warn: #fbbf24; --warn-soft: #3a2a12;
+      --holiday: #b6bdc9; --holiday-soft: #232936;
       --overlay: rgba(0, 0, 0, .62);
       color-scheme: dark;
     }
@@ -287,14 +291,26 @@
   .title-col { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
   .title-col h1 { flex: 1 1 auto; min-width: 0; }
   .stbadge {
-    flex: 0 0 auto; font-size: 10px; font-weight: 800; letter-spacing: -.02em;
-    padding: 2px 5px; border-radius: 6px; line-height: 1.25;
+    flex: 0 0 auto; font-family: inherit; font-size: 10px; font-weight: 800; letter-spacing: .02em;
+    padding: 2px 5px; border: 0; border-radius: 6px; line-height: 1.25; cursor: pointer;
     background: var(--ok-soft); color: var(--ok);
   }
   .stbadge.off { background: var(--card); color: var(--sub); }
   /* v32b: 브레이크타임은 호박색으로 따로 보여 준다 */
   .stbadge.break { background: var(--warn-soft); color: var(--warn); }
+  /* v33: 오늘 정기 휴무는 마감과 구분되는 차분한 회색 톤 */
+  .stbadge.holiday { background: var(--holiday-soft); color: var(--holiday); }
   .stbadge[hidden] { display: none; }
+  .stbadge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* v33: 매장명 앞 상태 배지 설명 말풍선 */
+  .sttip { font-size: 12px; padding: 9px 12px; }
+  .sttip .st-now { margin: 0 0 7px; font-size: 12px; line-height: 1.45; opacity: .92; }
+  .sttip .st-now b { font-weight: 800; opacity: 1; }
+  .sttip .st-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; }
+  .sttip .st-legend li { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 11.5px; line-height: 1.3; opacity: .8; }
+  .sttip .st-legend li.on { opacity: 1; font-weight: 800; }
+  .sttip .st-legend .stbadge { cursor: default; font-size: 9px; padding: 1px 4px; border-radius: 5px; }
+  .sttip .st-foot { margin: 7px 0 0; font-size: 10.5px; line-height: 1.4; opacity: .62; }
   .sheet h1 { font-size: clamp(15px, 4.2vw, 19px); line-height: 1.26; letter-spacing: -.03em; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
   .save {
@@ -605,7 +621,7 @@
   body .pin.sel .pname { font-weight: 850; }
   .pin .pv { position: absolute; left: 50%; top: -4px; margin-left: 8px; width: 15px; height: 15px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 10px; font-weight: 900; line-height: 15px; text-align: center; display: none; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
   .pin.visited .pv { display: block; }
-  .stbadge.soon { background: var(--warn-soft, #fff7ed); color: var(--warn, #c2410c); border-color: transparent; }
+  .stbadge.soon { background: var(--ok-soft); color: var(--ok); box-shadow: inset 0 0 0 1.5px var(--warn); }
   .lv-sort { display: flex; gap: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
   .lv-sort button { border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 800; color: var(--sub); padding: 4px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
   .lv-sort button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,.15); }
@@ -815,12 +831,13 @@
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="시트 높이 조절 · 눌러서 펼치기"><i></i></div>
   <header id="sheetHead" aria-label="매장명 줄 · 누르면 시트 펼치기">
     <div class="head-top">
-      <div class="title-col"><span class="stbadge" id="sStatus" hidden>영업</span><h1 id="sName"></h1></div>
+      <div class="title-col"><button type="button" class="stbadge" id="sStatus" aria-expanded="false" aria-controls="statusTip" hidden>OPEN</button><h1 id="sName"></h1></div>
       <div class="head-actions">
         <button class="save" id="saveBtn" aria-pressed="false" aria-label="맛도리에 담기">♡ 맛도리</button>
         <button class="close" id="closeBtn" aria-label="닫기">✕</button>
       </div>
     </div>
+    <div class="tip sttip" id="statusTip" role="tooltip" hidden></div>
   </header>
 
   <div class="sheet-body" id="sheetBody">
@@ -1382,6 +1399,84 @@ function statusNote(p, st) {
     return li && li.text ? `${label} · ${li.text}` : label;
   }
   return label;
+}
+
+/* v33: 매장명 앞 배지는 영문 네 가지 — OPEN / BREAK / CLOSE / HOLIDAY */
+const STATUS_EN = { open: "OPEN", break: "BREAK", shut: "CLOSE", closed_today: "HOLIDAY", unknown: "" };
+const STATUS_TONE = { open: "", break: " break", shut: " off", closed_today: " holiday", unknown: "" };
+
+/* 말풍선에 쓰는 '지금 이 매장 상태' 한 줄 설명 */
+function statusNowText(p, st, now) {
+  now = now || new Date();
+  const info = parseHours(p, now);
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const line = info.open != null && info.close != null ? `${hhmm(info.open)} ~ ${hhmm(info.close)}` : "";
+  if (st === "break") {
+    const brk = info.brk;
+    return brk ? `브레이크타임 (${hhmm(brk[0])} ~ ${hhmm(brk[1])})` : "브레이크타임";
+  }
+  if (st === "open") {
+    const base = line ? `영업 중 (${line})` : "영업 중";
+    if (!closingSoon(p, now)) return base;
+    const li = liveInfo(p, now);
+    return `${base} · ${li && li.cls === "warn" ? li.text : "곧 마감"}`;
+  }
+  if (st === "shut") {
+    const li = liveInfo(p, now);
+    const base = line ? `영업 종료 (오늘 ${line})` : "영업 종료";
+    return li && li.text ? `${base} · ${li.text}` : base;
+  }
+  if (st === "closed_today") {
+    const off = (p.closed || "").trim();
+    return off ? `오늘 휴무 (${off})` : "오늘 휴무";
+  }
+  return STATUS_LABEL[st] || "";
+}
+
+/* 4가지 배지 설명 말풍선 내용 */
+function statusTipHtml(p, st, now) {
+  const nowText = statusNowText(p, st, now);
+  const rows = [
+    ["open", "OPEN", "영업 중"],
+    ["break", "BREAK", "쉬는 시간"],
+    ["shut", "CLOSE", "영업 마감"],
+    ["closed_today", "HOLIDAY", "휴일"],
+  ];
+  const items = rows.map(([k, en, ko]) =>
+    `<li${k === st ? ' class="on"' : ""}><span class="stbadge${STATUS_TONE[k]}">${en}</span><span>${ko}</span></li>`
+  ).join("");
+  return `<p class="st-now">현재 상태: <b>${escapeHtml(nowText)}</b></p>`
+    + `<ul class="st-legend">${items}</ul>`
+    + `<p class="st-foot">매장이 알린 영업시간으로 계산해요. HOLIDAY는 정기 휴무일, CLOSE는 오늘 영업이 끝난 상태예요.</p>`;
+}
+
+/* 배지에 맞춰 말풍선 꼬리 위치을 맞춘다 */
+function positionStatusTip() {
+  const tip = $("statusTip"), btn = $("sStatus");
+  if (!tip || !btn || tip.hidden) return;
+  const t = tip.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  if (!t.width) return;
+  const x = Math.min(Math.max(12, b.left - t.left + b.width / 2 - 5), Math.max(12, t.width - 22));
+  tip.style.setProperty("--tip-arrow", x + "px");
+}
+function closeStatusTip() {
+  const t = $("statusTip"), b = $("sStatus");
+  if (t) t.hidden = true;
+  if (b) b.setAttribute("aria-expanded", "false");
+}
+function toggleStatusTip() {
+  const tip = $("statusTip"), btn = $("sStatus");
+  if (!tip || !btn || !SELECTED || btn.hidden) return;
+  const open = tip.hidden;
+  closeScoreTip(); closeBlogTip(); closeAdTip(); closeDeltaTip(); toggleWhy(false);
+  if (!open) { closeStatusTip(); return; }
+  const st = statusOf(SELECTED);
+  if (st === "unknown") { closeStatusTip(); return; }
+  tip.innerHTML = statusTipHtml(SELECTED, st);
+  tip.hidden = false;
+  btn.setAttribute("aria-expanded", "true");
+  positionStatusTip();
+  requestAnimationFrame(positionStatusTip);
 }
 
 /* 화면에 보여줄 매장명: 검색·수집용 접미사('본점')를 떼고 깔끔하게 */
@@ -2096,6 +2191,7 @@ function openSheet(p, opts) {
   if (p.localOnly === true) badges.push(`<span class="badge">로컬 단독</span>`);
   badges.push(`<button type="button" class="badge" id="blogBadge" aria-expanded="false" aria-controls="blogTip" title="광고 뺀 최신 후기 보기">블로그 ${(p.recent7 || 0)}건 <span class="arrow" aria-hidden="true">↗</span></button>`);
   tips.push(blogTipHtml(p, blogUrl));
+  closeStatusTip();
   $("sBadges").innerHTML = badges.join("");
   $("sTips").innerHTML = tips.join("");
   positionTip();
@@ -2277,23 +2373,31 @@ function toggleFactMore(btn) {
 
 function updateLiveNote() {
   if (!SELECTED) return;
-  /* 헤더 매장명 앞 상태 배지: 두 글자 — 영업=초록 / 브레이크=호박 / 마감=회색
-     (마감에는 오늘 휴무·영업 종료가 모두 포함된다. 닫히기 1시간 전이면 곧마감) */
+  /* v33 헤더 매장명 앞 상태 배지: 영문 네 가지 — OPEN(초록) / BREAK(호박) / CLOSE(회색) / HOLIDAY(차분한 회색)
+     마감·브레이크가 1시간 안으로 다가왔을 때만 '곧 마감' 상세를 말풍선·title에 붙인다 */
   const st = statusOf(SELECTED);
   const sb = $("sStatus");
   if (sb) {
     if (st === "unknown") {
       sb.hidden = true;
       sb.removeAttribute("title");
+      closeStatusTip();
     } else {
       const soon = closingSoon(SELECTED);
-      const short = soon ? "곧마감" : st === "break" ? "브레이크" : st === "open" ? "영업" : "마감";
-      const tone = soon ? " soon" : st === "break" ? " break" : st === "open" ? "" : " off";
       sb.hidden = false;
-      sb.className = "stbadge" + tone;
-      sb.textContent = short;
+      sb.className = "stbadge" + STATUS_TONE[st] + (soon ? " soon" : "");
+      sb.textContent = STATUS_EN[st];
       sb.title = soon ? "곧 마감 · 1시간 안에 닫거나 라스트오더예요" : statusNote(SELECTED, st);
-      sb.setAttribute("aria-label", sb.title);
+      sb.setAttribute("aria-label", `${sb.textContent} · ${sb.title} · 눌러서 상태 설명 보기`);
+    }
+  }
+  /* 말풍선이 열려 있으면 최신 상태로 다시 그린다 */
+  const stip = $("statusTip");
+  if (stip && !stip.hidden) {
+    if (st === "unknown") closeStatusTip();
+    else {
+      stip.innerHTML = statusTipHtml(SELECTED, st);
+      positionStatusTip();
     }
   }
   /* 실시간 안내는 '매장 정보 > 영업시간' 안에 작은 배지로 표시 */
@@ -2332,7 +2436,7 @@ function setStage(s, animate) {
 function closeSheet() {
   if (stage === "closed") return;
   flushMemo();
-  closeScoreTip(); closeBlogTip(); closeAdTip(); closeDeltaTip();
+  closeScoreTip(); closeBlogTip(); closeAdTip(); closeDeltaTip(); closeStatusTip();
   setStage("closed");
   SELECTED = null;
   $("sheet").setAttribute("aria-modal", "false");
@@ -2400,7 +2504,7 @@ function toggleAdTip() {
   const tip = $("adTip"), btn = $("adBadge");
   if (!tip || !btn) return;
   const open = tip.hidden;
-  closeScoreTip(); closeBlogTip(); closeDeltaTip();
+  closeScoreTip(); closeBlogTip(); closeDeltaTip(); closeStatusTip();
   tip.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   if (open) positionAdTip();
@@ -2425,7 +2529,7 @@ function toggleDeltaTip() {
   const tip = $("deltaTip"), btn = $("deltaBadge");
   if (!tip || !btn) return;
   const open = tip.hidden;
-  closeScoreTip(); closeBlogTip(); closeAdTip();
+  closeScoreTip(); closeBlogTip(); closeAdTip(); closeStatusTip();
   tip.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   if (open) positionDeltaTip();
@@ -2435,7 +2539,7 @@ function toggleBlogTip() {
   const tip = $("blogTip"), btn = $("blogBadge");
   if (!tip || !btn) return;
   const open = tip.hidden;
-  closeScoreTip(); closeAdTip(); closeDeltaTip();
+  closeScoreTip(); closeAdTip(); closeDeltaTip(); closeStatusTip();
   tip.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   if (open) positionBlogTip();
@@ -2525,7 +2629,7 @@ function toggleWhy(force) {
   const sb = $("scoreBadge");
   if (sb) sb.setAttribute("aria-expanded", String(open));
   if (open) {
-    closeBlogTip(); closeAdTip(); closeDeltaTip();
+    closeBlogTip(); closeAdTip(); closeDeltaTip(); closeStatusTip();
     requestAnimationFrame(() => {
       try { panel.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { panel.scrollIntoView(false); }
     });
@@ -3661,6 +3765,8 @@ function init() {
     else if (e.target.closest("#blogBadge")) { e.stopPropagation(); toggleBlogTip(); }
     else if (e.target.closest("#adBadge")) { e.stopPropagation(); toggleAdTip(); }
   });
+  /* v33: 매장명 앞 상태 배지를 누르면 네 가지 배지 설명 말풍선을 연다 */
+  $("sStatus").addEventListener("click", (e) => { e.stopPropagation(); toggleStatusTip(); });
   /* v30: 왜 이 순위인가 패널 + 이 순위 이상해요 (여는 곳은 상단 관심도 배지) */
   $("whyPanel").addEventListener("click", (e) => {
     const openBtn = e.target.closest("#rankOpen");
@@ -3690,6 +3796,7 @@ function init() {
     if (!e.target.closest("#deltaBadge") && !e.target.closest("#deltaTip")) closeDeltaTip();
     if (!e.target.closest("#blogBadge") && !e.target.closest("#blogTip")) closeBlogTip();
     if (!e.target.closest("#adBadge") && !e.target.closest("#adTip")) closeAdTip();
+    if (!e.target.closest("#sStatus") && !e.target.closest("#statusTip")) closeStatusTip();
     if (!e.target.closest("#menuPanel") && !e.target.closest("#btnMenu")) closeMenu();
     if (!e.target.closest(".search-box") && !e.target.closest("#searchDrop") && !e.target.closest("#brand")) {
       if (!$("searchBox").hidden) $("searchDrop").hidden = true;
@@ -3700,6 +3807,7 @@ function init() {
     const btip = $("blogTip"); if (btip && !btip.hidden) positionBlogTip();
     const atip = $("adTip"); if (atip && !atip.hidden) positionAdTip();
     const dtip = $("deltaTip"); if (dtip && !dtip.hidden) positionDeltaTip();
+    const stip = $("statusTip"); if (stip && !stip.hidden) positionStatusTip();
     renderMarkers();
     if (stage !== "closed") setStage(stage);
   });
@@ -3747,7 +3855,7 @@ function init() {
   const toggleStage = () => setStage(stage === "full" ? "peek" : "full");
   /* 드래그·탭은 핸들 바와 매장명 헤더 줄에서 먼저 받는다(본문 스크롤과 충돌 방지) */
   const attachSheetDrag = (el, isHeader) => {
-    const onControl = (e) => isHeader && e.target.closest("button, a, input, textarea, select");
+    const onControl = (e) => isHeader && e.target.closest("button, a, input, textarea, select, .tip");
     el.addEventListener("pointerdown", (e) => {
       if (stage === "closed" || onControl(e)) return;
       onDown(e.clientY);
