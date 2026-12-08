@@ -46,6 +46,9 @@ COMP_RE = re.compile(r"실망|불친절|돈아깝|돈 아깝|다시는|별로|�
 # 관련 없는 목록·보도·집계 글 (표본 오염 제거)
 NOISE_RE = re.compile(r"신규\s*음식점|보도자료|리스트|총정리|\d+\s*곳|모음|TOP\s*\d|BEST\s*\d|추천\s*모음|은빛유니콘")
 BRANCH_RE = re.compile(r"([가-힣]{2,5}점)")
+# '…점'으로 끝나지만 지점명이 아닌 말(정육점, 음식점, 전문점 …)
+GENERIC_BRANCH_RE = re.compile(r"(전문점|음식점|판매점|가맹점|백화점|편의점|상점|대리점|직영점|체인점|프랜차이즈점|정육점|제과점|양과점|분식점|한식점|양식점|일식점|중식점)$")
+SIBLINGS = {}          # 핵심 이름 → 같은 상호로 등록된 매장 수 (체인 지점 구분용)
 
 
 def request(url, headers, method="GET", body=None):
@@ -73,13 +76,33 @@ def norm(s):
 REGION_WORDS = {"강남", "홍대", "성수", "신촌", "서울", "원주", "부산", "대전", "대구", "인천", "수원"}
 
 
+BIZ_WORDS = {"카페", "이자카야", "식당", "레스토랑", "주점", "호프", "포차", "베이커리", "분식", "고깃집", "횟집"}
+LOCALE_WORDS = "원주|혁신도시|혁신|반곡|무실|단계|단구|흥업|행구|중앙|명륜|우산|시청|태장|관설|개운|봉산|일산|문막|판부|지정|귀래|호저|신림|부론|소초|치악|원일"
+BRANCH_TAIL_RE = re.compile(r"(본점|(?:%s)[가-힣]{0,4}점)$" % LOCALE_WORDS)
+
+
+def branch_of(name):
+    """이름 끝의 지점 표기. '본점', '(원주)동네…점' 은 붙여 써도 인식하고, 그 밖의 '…점'은 띄어 쓴 경우만 인식."""
+    n = (name or "").replace("(샘플)", "").strip()
+    m = BRANCH_TAIL_RE.search(n)
+    if m:
+        return m.group(1)
+    toks = n.split()
+    if len(toks) >= 2 and re.fullmatch(r"[가-힣]{2,5}점", toks[-1]):
+        return toks[-1]
+    return ""
+
+
 def core_of(name):
-    """매장의 핵심 이름. 맨 앞이 지역명(예: '강남 뚝배기…')이면 건너뛰고, 지점명(…점)은 뺀다."""
-    toks = (name or "").replace("(샘플)", "").strip().split()
-    body = [t for t in toks if not re.fullmatch(r"[가-힣]{2,5}점", t)] or toks
-    while len(body) > 1 and body[0] in REGION_WORDS:
-        body = body[1:]
-    return body[0] if body else ""
+    """매장의 핵심 이름. 지점 표기는 떼고, 앞의 지역명·업종 단어(강남, 카페, 이자카야 …)는 건너뛴다."""
+    n = (name or "").replace("(샘플)", "").strip()
+    br = branch_of(n)
+    if br and n.endswith(br):
+        n = n[:-len(br)].strip() or n
+    toks = n.split() or [n]
+    while len(toks) > 1 and (toks[0] in REGION_WORDS or toks[0] in BIZ_WORDS):
+        toks = toks[1:]
+    return toks[0] if toks else ""
 
 
 # 이름이 너무 짧거나 메뉴·업종 이름뿐이면(보다, 고로, 블랑, 황태해장국 …) 다른 지역·일반 글이 섞이기 쉬움
@@ -96,11 +119,6 @@ def is_ambiguous(name):
     return len(core) <= 3 or bool(re.fullmatch(r"[가-힣]{0,2}" + GENERIC_SUFFIX, core))
 
 
-def branch_of(name):
-    m = re.search(r"([가-힣]{2,5}점)$", (name or "").strip())
-    return m.group(1) if m else ""
-
-
 def date_of(s):
     try:
         return datetime.strptime(s or "", "%Y%m%d").date()
@@ -108,11 +126,11 @@ def date_of(s):
         return None
 
 
-def naver_blog(query, max_pages=MAX_PAGES):
+def naver_blog(query, max_pages=MAX_PAGES, sort="date"):
     """최신순으로 훑어 (전체 글 수, 글 목록) 을 반환. 90일보다 오래된 글에 닿으면 중단."""
     total, items = 0, []
     for page in range(max_pages):
-        qs = urllib.parse.urlencode({"query": query, "display": 100, "sort": "date", "start": page * 100 + 1})
+        qs = urllib.parse.urlencode({"query": query, "display": 100, "sort": sort, "start": page * 100 + 1})
         data = request(
             f"https://naverapihub.apigw.ntruss.com/search/v1/blog?{qs}",
             {"X-NCP-APIGW-API-KEY-ID": NAVER_ID, "X-NCP-APIGW-API-KEY": NAVER_SECRET},
@@ -123,7 +141,7 @@ def naver_blog(query, max_pages=MAX_PAGES):
         if len(batch) < 100:
             break
         oldest = date_of(batch[-1].get("postdate", "0"))
-        if oldest and oldest < D90 - timedelta(days=31):
+        if sort == "date" and oldest and oldest < D90 - timedelta(days=31):
             break          # 90일 지표에 더 필요 없는 구간까지 내려감
         time.sleep(0.1)
     seen, uniq = set(), []
@@ -141,30 +159,38 @@ def is_relevant(name, it):
     txt = strip_tags(it.get("title", "")) + " " + strip_tags(it.get("description", ""))
     ntxt = norm(txt)
     core = core_of(name)
-    key = core if len(core) <= 5 else core[:5]
+    ncore = norm(core)                      # 기호(&, - 등)를 뺀 형태로 비교
+    key = ncore if len(ncore) <= 5 else ncore[:5]
     if key not in ntxt or "원주" not in ntxt:
         return False
     if is_ambiguous(name):
         # 흔한 이름은 '제목' 기준으로만 인정: 제목에 매장명이 있고, 원주(또는 원주 동네)가 매장명 바로 근처에 있어야 함
         title_s = strip_tags(it.get("title", ""))
-        title = re.sub(r"\s+", "", title_s)
-        if core not in title:
+        title = norm(title_s)
+        if ncore not in title:
             return False
         # 매장명이 다른 글자에 붙은 단어의 일부(예: '허리보다')면 제외. 뒤에는 흔한 조사(에서/에/의…)만 허용
         if not re.search(r"(?<![가-힣])" + re.escape(core) + r"(?:에서|에|의|를|을|도|와)?(?![가-힣])", title_s):
             return False
-        if not re.search(LOCAL_RE + r".{0,25}" + re.escape(core) + "|" + re.escape(core) + r".{0,25}" + LOCAL_RE, title):
+        if not re.search(LOCAL_RE + r".{0,25}" + re.escape(ncore) + "|" + re.escape(ncore) + r".{0,25}" + LOCAL_RE, title):
             return False
         if OTHER_REGION_RE.search(title) and "원주" not in title:
             return False                       # 제목에 다른 지역이 있으면 제외
     if NOISE_RE.search(txt):
         return False
-    found = set(BRANCH_RE.findall(strip_tags(it.get("title", ""))))
+    found = {f for f in BRANCH_RE.findall(strip_tags(it.get("title", ""))) if not GENERIC_BRANCH_RE.search(f)}
     br = branch_of(name)
     if br:
-        stem = br[:-1]
-        if found and not any(stem in f for f in found):
-            return False
+        stem = re.sub(r"^원주", "", br[:-1]) or br[:-1]        # 원주혁신 → 혁신
+        if found:
+            # 제목의 지점명이 내 지점과 겹쳐야 함 (제목엔 '혁신점', 이름엔 '원주혁신점'처럼 써도 인정)
+            if not any((stem in f) or (len(f) > 2 and f[:-1] in stem) for f in found):
+                return False
+        elif SIBLINGS.get(ncore, 1) >= 2:
+            # 같은 상호의 다른 지점도 있는데 글에 지점 언급이 없으면, 내 지점의 단서(본점/동네명)가 글에 있을 때만 인정
+            need = "본점" if br == "본점" else stem
+            if len(need) < 2 or need not in ntxt:
+                return False
     elif found:
         return False
     return True
@@ -232,7 +258,8 @@ def blog_metrics(name, items, scanned):
 
     # 광고 글을 뺀 실제 후기 최신 5개 (새 API 호출 없이 이미 받은 결과에서)
     core = core_of(name)
-    key = core if len(core) <= 5 else core[:5]
+    ncore = norm(core)                      # 기호(&, - 등)를 뺀 형태로 비교
+    key = ncore if len(ncore) <= 5 else ncore[:5]
     recent_blogs, seen_titles = [], set()
     for it in rel:
         full = strip_tags(it.get("title", "")).strip()
@@ -272,7 +299,10 @@ def blog_metrics(name, items, scanned):
 
 
 def main():
-    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area,search_keywords", sb_headers())
+    only_active = "&is_active=eq.true" if os.environ.get("ONLY_ACTIVE") == "1" else ""   # ONLY_ACTIVE=1 이면 공개 매장만
+    places = request(f"{SB_URL}/rest/v1/places?select=id,name,area,search_keywords{only_active}", sb_headers())
+    SIBLINGS.clear()
+    SIBLINGS.update(Counter(norm(core_of(p["name"])) for p in places))
     print(f"식당 {len(places)}곳 수집 시작 (최근 7일 기준 {D7} 이후, 90일 {D90})")
     ok = 0
     for p in places:
@@ -303,6 +333,20 @@ def main():
                     continue
                 seen.add(it.get("link"))
                 uniq.append(it)
+            # 최신순 창이 잡음으로 차서 진짜 후기가 밀린 경우를 보완: 최근 90일 관련 글이 5건 미만이면 관련도순 검색을 더한다
+            def _recent_rel(lst):
+                return sum(1 for it in lst if is_relevant(name, it) and (date_of(it.get("postdate")) or datetime.min.date()) >= D90)
+            if _recent_rel(uniq) < 5:
+                for q in queries[:2]:
+                    _t, got = naver_blog(q, max_pages=1, sort="sim")
+                    items += got
+                    time.sleep(0.15)
+                seen, uniq = set(), []
+                for it in items:
+                    if it.get("link") in seen:
+                        continue
+                    seen.add(it.get("link"))
+                    uniq.append(it)
             rel_all = sum(1 for it in uniq if is_relevant(name, it))     # 훑은 글 중 관련 글 수
             if is_ambiguous(name):
                 total = rel_all                                          # 흔한 이름: 확인된 관련 글 수(하한)
