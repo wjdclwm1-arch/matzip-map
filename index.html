@@ -2350,7 +2350,7 @@ function whyPanelHtml(p) {
     + `<div class="rank-actions"><button type="button" class="rank-send" id="rankSend">보내기</button><button type="button" class="linkbtn" id="rankCancel">취소</button></div>`
     + `</div></div>`;
   const low = p.lowData
-    ? `<p class="why-warn">최근 90일 안에 확인된 관련 후기가 ${p.n90 != null ? p.n90 : p.sample}건뿐이라 점수·순위에서 빠져 있어요. 아래는 점수 계산에 쓰인 실제 값이에요.</p>`
+    ? `<p class="why-warn">최근 90일 안에 확인된 관련 후기가 ${p.n90 != null ? p.n90 : p.sample}건뿐이라 점수 대신 '후기 부족'으로 표시해요. 아래는 점수 계산에 쓰인 실제 값이에요.</p>`
     : "";
   if (!d) {
     const bits = [];
@@ -2381,7 +2381,7 @@ function whyPanelHtml(p) {
   push("광고·판박이 감점", pen, 30, `광고 ${fmtPt(sp.ad_pct) || 0}% · 비슷한 제목 ${fmtPt(sp.pattern_pct) || 0}%`, true);
   const total = ["search", "blog7", "active90", "taste", "steady", "clean", "ad_pen", "pattern_pen"].reduce((a, k) => a + (num(d[k]) || 0), 0);
   const n = num(sp.sample) || 0;
-  const damp = n > 0 && n < 20 ? 0.7 + 0.015 * n : 1;
+  const damp = n < 20 ? 0.7 + 0.015 * n : 1;
   const scoreTxt = p.score != null ? `${p.score}점` : "-";
   const totalLine = damp < 1
     ? `항목 합계 ${fmtPt(total)}점 → 표본 ${n}건 보정(×${damp.toFixed(2)}) → <b>${scoreTxt}</b>`
