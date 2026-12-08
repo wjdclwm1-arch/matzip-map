@@ -348,6 +348,11 @@
   .hl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
   .hl-k { flex: 0 0 auto; font-size: 11px; font-weight: 800; color: var(--sub); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; line-height: 1.35; }
   .hl-v { font-size: 13px; font-weight: 500; }
+  /* 영업시간 요일 라벨: 평일은 차분하게, 주말이 낀 구간은 눈에 띄게 */
+  .hl-tag .hl-v { font-weight: 650; }
+  .hl-tag-label { flex: 0 0 auto; display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.35; letter-spacing: -.01em; white-space: nowrap; }
+  .hl-tag-label.weekday { background: var(--card); color: var(--sub); border: 1px solid var(--line); }
+  .hl-tag-label.weekend { background: var(--accent-soft); color: var(--accent); }
   .fact .v .live-inline.ok { background: var(--ok-soft); color: var(--ok); }
   .fact .v .live-inline.warn { background: var(--warn-soft); color: var(--warn); }
   .fact .v .live-inline[hidden] { display: none; }
@@ -1124,15 +1129,105 @@ const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const toMin = (h, m) => h * 60 + m;
 function hm(str) { const m = String(str || "").match(/(\d{1,2}):(\d{2})/); return m ? toMin(+m[1], +m[2]) : null; }
 
-function parseHours(p) {
+/* ===== 4-1. 영업시간 요일 구간 해석 (평일·주말) =====
+   "월~목 10:30 ~ 21:00 (금~일 10:30 ~ 21:30)" 처럼 요일마다 시간이 다르면
+   영업 상태 계산과 화면 표시 모두 요일 구간별로 나눠 읽는다. */
+const WD = ["월", "화", "수", "목", "금", "토", "일"];   // 표시 순서(월요일 시작)
+const WD_WEEK = ["월", "화", "수", "목", "금"];          // 평일
+const WD_END = ["토", "일"];                            // 주말
+const wdIdx = (d) => WD.indexOf(d);
+const normTime = (v) => String(v || "").replace(/\s+/g, "");
+
+/* 문자열 앞의 요일 표기를 요일 배열로: "매일"→7일 · "월~목 "→[월,화,수,목] · "토 "→[토] */
+function daysOf(seg) {
+  const s = String(seg || "").trim();
+  if (/^매일/.test(s)) return WD.slice();
+  const m = s.match(/^([월화수목금토일])\s*[~〜-]\s*([월화수목금토일])\s+(?=\d)/);
+  if (m) {
+    const a = WD.indexOf(m[1]), b = WD.indexOf(m[2]);
+    if (a < 0 || b < 0) return null;
+    const out = [];
+    for (let i = 0; i < 7; i++) { const d = WD[(a + i) % 7]; out.push(d); if (d === m[2]) break; }
+    return out;
+  }
+  const one = s.match(/^([월화수목금토일])\s+(?=\d)/);
+  return one ? [one[1]] : null;
+}
+/* 요일 표기를 떼고 시간만 남긴다 */
+function timeOnly(seg) {
+  return String(seg || "").trim()
+    .replace(/^매일\s*/, "")
+    .replace(/^[월화수목금토일](\s*[~〜-]\s*[월화수목금토일])?\s+/, "")
+    .trim();
+}
+/* 요일 배열 → "매일" / "월~금" / "월~목·토~일" */
+function dayRangeText(days) {
+  const idx = [...new Set((days || []).map((d) => WD.indexOf(d)).filter((i) => i >= 0))].sort((a, b) => a - b);
+  if (!idx.length) return "";
+  if (idx.length === 7) return "매일";
+  const out = [];
+  let start = idx[0], prev = idx[0];
+  for (let k = 1; k <= idx.length; k++) {
+    const cur = k < idx.length ? idx[k] : null;
+    if (cur != null && cur === prev + 1) { prev = cur; continue; }
+    out.push(prev === start ? WD[start] : `${WD[start]}~${WD[prev]}`);
+    if (cur == null) break;
+    start = cur; prev = cur;
+  }
+  return out.join("·");
+}
+/* 요일 배열 → 앞에 붙일 라벨. 평일만이면 "평일", 주말만이면 "주말",
+   섞여 있으면 "금·주말" · "평일·토" 처럼 요일과 주말을 함께 적는다 */
+function dayTag(days) {
+  if (new Set(days).size === 7) return { text: "매일", cls: "", days: "" };
+  const inW = days.filter((d) => WD_WEEK.includes(d)), inE = days.filter((d) => WD_END.includes(d));
+  if (!inE.length) return { text: "평일", cls: "weekday", days: inW.length === 5 ? "" : dayRangeText(days) };
+  if (!inW.length) return { text: "주말", cls: "weekend", days: inE.length === 2 ? "" : dayRangeText(days) };
+  const w = inW.length === 5 ? "평일" : dayRangeText(inW);
+  const e = inE.length === 2 ? "주말" : inE.join("·");
+  return { text: `${w}·${e}`, cls: "weekend", days: "" };
+}
+
+/* 영업시간 문자열을 요일 구간 + 기타 안내(브레이크·라스트오더 등)로 나눈다 */
+const HOUR_KEY_RE = /^(브레이크(?:타임)?|휴게시간|라스트\s*오더|점심특선|주차|포장)\s*[:：]?\s*(.+)$/;
+function hoursGroups(hours) {
+  const raw = (hours || "").trim();
+  if (!raw) return null;
+  let base = raw, extras = [];
+  const m = raw.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+  if (m) {
+    base = m[1].trim();
+    extras = m[2].split(/\s*(?:·|,|\/)\s*/).map((s) => s.trim()).filter(Boolean);
+  }
+  const groups = [], others = [];
+  extras.forEach((seg) => {
+    const kk = seg.match(HOUR_KEY_RE);
+    if (kk) { others.push({ k: kk[1].replace(/\s+/g, ""), v: kk[2].trim() }); return; }
+    const ds = daysOf(seg);
+    if (ds) { groups.push({ days: ds, v: timeOnly(seg) }); return; }
+    others.push({ v: seg });
+  });
+  return { base, baseDays: daysOf(base), baseTime: timeOnly(base), groups, others };
+}
+
+function parseHours(p, now) {
   const hours = p.hours || "";
   const closed = p.closed || "";
   const info = { days: new Set([0, 1, 2, 3, 4, 5, 6]), open: null, close: null, brk: null };
-  const range = hours.match(/([일월화수목금토])\s*[~〜-]\s*([일월화수목금토])/);
-  if (range && !/매일/.test(hours)) {
-    const a = DAYS.indexOf(range[1]), b = DAYS.indexOf(range[2]);
-    info.days = new Set();
-    for (let i = 0; i < 7; i++) { const d = (a + i) % 7; info.days.add(d); if (d === b) break; }
+  const g = hoursGroups(hours);
+  const groups = g && g.baseDays ? [{ days: g.baseDays, v: g.baseTime }, ...g.groups] : [];
+  if (groups.length) {
+    /* 문자열에 적힌 요일만 영업일로 계산한다 ("월~목 … (토~일 …)" 이면 금요일은 휴무) */
+    const all = new Set();
+    groups.forEach((it) => it.days.forEach((d) => all.add(DAYS.indexOf(d))));
+    info.days = all;
+  } else {
+    const range = hours.match(/([일월화수목금토])\s*[~〜-]\s*([일월화수목금토])/);
+    if (range && !/매일/.test(hours)) {
+      const a = DAYS.indexOf(range[1]), b = DAYS.indexOf(range[2]);
+      info.days = new Set();
+      for (let i = 0; i < 7; i++) { const d = (a + i) % 7; info.days.add(d); if (d === b) break; }
+    }
   }
   for (const m of closed.matchAll(/매주\s*([월화수목금토일])요일/g)) info.days.delete(DAYS.indexOf(m[1]));
   if (/연중무휴|없음/.test(closed)) info.days = new Set([0, 1, 2, 3, 4, 5, 6]);
@@ -1140,7 +1235,13 @@ function parseHours(p) {
   const bm = hours.match(/브레이크[^0-9]*(\d{1,2}):(\d{2})\s*[~〜-]\s*(\d{1,2}):(\d{2})/);
   if (bm) info.brk = [toMin(+bm[1], +bm[2]), toMin(+bm[3], +bm[4])];
 
-  const main = hours.split("브레이크")[0];
+  /* 오늘 요일의 시간대가 따로 적혀 있으면 그것으로 영업 상태를 판단한다 */
+  let main = hours.split("브레이크")[0];
+  if (groups.length && now) {
+    const today = DAYS[now.getDay()];
+    const hit = groups.find((it) => it.days.includes(today));
+    if (hit) main = hit.v;
+  }
   const om = main.match(/(\d{1,2}):(\d{2})\s*[~〜-]\s*(\d{1,2}):(\d{2})/);
   if (om) { info.open = toMin(+om[1], +om[2]); info.close = toMin(+om[3], +om[4]); }
   return info;
@@ -1151,7 +1252,7 @@ function inRange(mins, start, end) {
 }
 function statusOf(p, now) {
   now = now || new Date();
-  const info = parseHours(p);
+  const info = parseHours(p, now);
   if (info.open == null) return "unknown";
   const mins = now.getHours() * 60 + now.getMinutes();
   if (info.days.size === 0) return "closed_today";
@@ -1177,32 +1278,49 @@ function fmtMins(m) {
   return r ? `${h}시간 ${r}분` : `${h}시간`;
 }
 
-/* 영업시간 문자열을 줄 단위로 나눈다.
-   "매일 11:00 ~ 22:30 (브레이크 14:30 ~ 17:00 · 라스트오더 20:15)"
-   → [{v:"매일 11:00 ~ 22:30"}, {k:"브레이크", v:"14:30 ~ 17:00"}, {k:"라스트오더", v:"20:15"}] */
+/* 영업시간 문자열을 화면에 그릴 줄 목록으로 바꾼다.
+   요일마다 시간이 다르면 앞에 평일·주말 라벨(tag)을 붙여 한 줄씩 나눈다.
+   "월~금 11:00 ~ 21:30 (토~일 10:30 ~ 21:30)"
+   → [{tag:{text:"평일"}, v:"11:00 ~ 21:30"}, {tag:{text:"주말"}, v:"10:30 ~ 21:30"}]
+   "월~목 10:30 ~ 21:00 (금~일 10:30 ~ 21:30)"
+   → [{tag:{text:"평일", days:"월~목"}, v:"10:30 ~ 21:00"}, {tag:{text:"금·주말"}, v:"10:30 ~ 21:30"}]
+   "매일 11:00 ~ 22:30 (브레이크 14:30 ~ 17:00)"
+   → [{v:"매일 11:00 ~ 22:30"}, {k:"브레이크", v:"14:30 ~ 17:00"}] */
 function hoursLines(hours) {
-  const raw = (hours || "").trim();
-  if (!raw) return null;
-  let base = raw, extra = [];
-  const m = raw.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
-  if (m) {
-    base = m[1].trim();
-    extra = m[2].split(/\s*(?:·|,|\/)\s*/).map((s) => s.trim()).filter(Boolean);
+  const g = hoursGroups(hours);
+  if (!g) return null;
+  const others = g.others;
+  if (!g.baseDays) {
+    /* 요일 표기가 없는 문자열은 그대로 두고, 요일별 시간만 라벨을 붙인다 */
+    return [{ v: g.base }, ...g.groups.map((it) => ({ tag: dayTag(it.days), v: it.v })), ...others];
   }
-  const rows = [{ v: base }];
-  extra.forEach((seg) => {
-    const mm = seg.match(/^(브레이크(?:타임)?|휴게시간|라스트\s*오더|점심특선|주차|포장)\s*[:：]?\s*(.+)$/);
-    if (mm) rows.push({ k: mm[1].replace(/\s+/g, ""), v: mm[2].trim() });
-    else rows.push({ v: seg });
+
+  /* 같은 시간끼리 요일을 묶는다 (예: 월~금 · 토 모두 11:00 ~ 21:00) */
+  const merged = [];
+  [{ days: g.baseDays, v: g.baseTime }, ...g.groups].forEach((it) => {
+    const hit = merged.find((m2) => normTime(m2.v) === normTime(it.v) && !m2.days.some((d) => it.days.includes(d)));
+    if (hit) hit.days = [...hit.days, ...it.days];
+    else merged.push({ days: [...it.days], v: it.v });
   });
-  return rows;
+
+  if (new Set(merged.map((m2) => normTime(m2.v))).size === 1) {
+    /* 요일마다 시간이 같으면 한 줄로: 매일 … / 월~금 … (주말은 휴무일 줄에 나옴) */
+    const union = [...new Set(merged.flatMap((m2) => m2.days))];
+    const hasWeek = union.some((d) => WD_WEEK.includes(d)), hasEnd = union.some((d) => WD_END.includes(d));
+    if (hasWeek && hasEnd) return [{ v: `${dayRangeText(union)} ${merged[0].v}` }, ...others];
+    return [{ tag: dayTag(union), v: merged[0].v }, ...others];
+  }
+
+  /* 요일마다 시간이 다르면 월요일부터 차례로, 앞에 평일·주말 라벨을 붙여 보여 준다 */
+  merged.sort((a, b) => Math.min(...a.days.map(wdIdx)) - Math.min(...b.days.map(wdIdx)));
+  return merged.map((m2) => ({ tag: dayTag(m2.days), v: m2.v })).concat(others);
 }
 
 /* 실시간 안내 문구 */
 function liveInfo(p, now) {
   now = now || new Date();
   const st = statusOf(p, now);
-  const info = parseHours(p);
+  const info = parseHours(p, now);
   const mins = now.getHours() * 60 + now.getMinutes();
   const lo = p.lastOrder ? hm(p.lastOrder) : null;
   const be = p.breakEnd ? hm(p.breakEnd) : (info.brk ? info.brk[1] : null);
@@ -1223,7 +1341,7 @@ function liveInfo(p, now) {
 function closingSoon(p, now) {
   now = now || new Date();
   if (statusOf(p, now) !== "open") return false;
-  const info = parseHours(p);
+  const info = parseHours(p, now);
   const mins = now.getHours() * 60 + now.getMinutes();
   const lo = p.lastOrder ? hm(p.lastOrder) : null;
   const lefts = [];
@@ -1857,9 +1975,15 @@ function openSheet(p, opts) {
   const liveHtml = `<span class="live-inline${li && li.cls ? " " + li.cls : ""}" id="liveInline"${li ? "" : " hidden"}>${li ? escapeHtml(li.text) : ""}</span>`;
   const liveRow = `<div class="hl hl-live">${liveHtml}</div>`;
   const hoursCell = hl
-    ? `<div class="hours-lines">${hl.map((r, i) => i === 0
-        ? `<div class="hl"><span class="hl-v">${escapeHtml(r.v)}</span></div>`
-        : `<div class="hl"><span class="hl-k">${escapeHtml(r.k || "")}</span><span class="hl-v">${escapeHtml(r.v)}</span></div>`).join("")}${liveRow}</div>`
+    ? `<div class="hours-lines">${hl.map((r) => {
+        if (r.tag) {
+          /* 평일·주말 라벨: 라벨이 평일/주말만이면 요일을 생략하고, 일부 요일만이면 괄호로 붙인다 */
+          const label = `${r.tag.text}${r.tag.days ? `(${r.tag.days})` : ""}`;
+          return `<div class="hl hl-tag"><span class="hl-tag-label${r.tag.cls ? " " + r.tag.cls : ""}">${escapeHtml(label)}</span><span class="hl-v">${escapeHtml(r.v)}</span></div>`;
+        }
+        if (r.k) return `<div class="hl"><span class="hl-k">${escapeHtml(r.k)}</span><span class="hl-v">${escapeHtml(r.v)}</span></div>`;
+        return `<div class="hl"><span class="hl-v">${escapeHtml(r.v)}</span></div>`;
+      }).join("")}${liveRow}</div>`
     : `<div class="hours-lines"><div class="hl"><span class="hl-v">매장 문의</span></div>${liveRow}</div>`;
   /* 영업시간·휴무·주차가 모두 확인되지 않은 매장은 '매장 문의' 3줄 대신 한 줄 안내 + 제보 버튼으로 */
   const facts = [];

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>375px 영업시간 평일·주말 표기 확인 · v27</title>
+<style>
+  body { margin: 0; background: #d7dae0; font: 12px/1.5 -apple-system, system-ui, sans-serif; }
+  .row { display: flex; gap: 12px; padding: 10px; align-items: flex-start; }
+  .col { background: #fff; }
+  .lab { font-weight: 700; padding: 4px; }
+  iframe { display: block; width: 375px; height: 812px; border: 0; }
+  pre { margin: 8px; padding: 10px; background: #111; color: #8f9; font: 11px/1.5 monospace; white-space: pre-wrap; max-width: 1200px; }
+</style>
+<body>
+<div class="row">
+  <div class="col"><div class="lab" id="lab">① 375×812 · 매장 시트</div><iframe id="f0"></iframe></div>
+</div>
+<pre id="out">loading…</pre>
+<script>
+/* ?place=<id> 로 매장을 바꿔 열 수 있다 (기본: 애슐리퀸즈 AK원주점) */
+const params = new URLSearchParams(location.search);
+const place = params.get("place") || "201";
+const f0 = document.getElementById("f0");
+const out = document.getElementById("out");
+const errors = [];
+f0.src = "./index.html?v=27&place=" + encodeURIComponent(place) + "&r=" + Date.now();
+document.getElementById("lab").textContent = "① 375×812 · 매장 시트 (place=" + place + ")";
+f0.addEventListener("load", () => {
+  const w = f0.contentWindow;
+  w.addEventListener("error", (e) => errors.push("error: " + (e.message || e.type)));
+  w.addEventListener("unhandledrejection", (e) => errors.push("reject: " + ((e.reason && e.reason.message) || e.reason)));
+});
+
+const r1 = (n) => +Number(n).toFixed(1);
+
+window.__hours = async () => {
+  const d = f0.contentDocument, w = f0.contentWindow;
+  const cell = d.querySelector("#facts .hours-lines");
+  if (!cell) return { found: false, factsHtml: (d.getElementById("facts") || {}).innerHTML?.slice(0, 500) };
+  const fact = cell.closest(".fact");
+  const vbox = cell.closest(".v").getBoundingClientRect();
+  const rows = [...cell.querySelectorAll(".hl")].map((hl) => {
+    const label = hl.querySelector(".hl-tag-label");
+    const rb = hl.getBoundingClientRect();
+    return {
+      text: hl.textContent.trim(),
+      cls: hl.className,
+      label: label ? label.textContent : null,
+      labelW: label ? r1(label.getBoundingClientRect().width) : null,
+      rowH: r1(rb.height),
+      rowR: r1(rb.right),
+      lines: r1(rb.height / 17)  // 대략적인 줄 수
+    };
+  });
+  return {
+    found: true, place,
+    name: d.getElementById("sName").textContent,
+    vw: w.innerWidth, scrollW: d.documentElement.scrollWidth,
+    hOverflow: d.documentElement.scrollWidth > w.innerWidth + 0.5,
+    vWidth: r1(vbox.width), vRight: r1(vbox.right),
+    factH: r1(fact.getBoundingClientRect().height),
+    maxRowRightOver: r1(Math.max(...rows.map((r) => r.rowR)) - vbox.right),
+    rows,
+    errors: errors.filter((m) => !/ResizeObserver/i.test(m)).slice(0, 5)
+  };
+};
+window.__all = async () => {
+  const d = f0.contentDocument;
+  const rows = [...d.querySelectorAll("#facts .fact")].map((f) => ({
+    k: f.querySelector(".k")?.textContent.trim(),
+    h: r1(f.getBoundingClientRect().height),
+    v: f.querySelector(".v")?.textContent.trim().slice(0, 60)
+  }));
+  return { place, rows, hours: await window.__hours() };
+};
+(async () => {
+  for (let i = 0; i < 80; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try { if (f0.contentDocument && f0.contentDocument.querySelector("#facts .fact")) break; } catch (e) {}
+  }
+  try { out.textContent = JSON.stringify(await window.__all(), null, 1); } catch (e) { out.textContent = "err " + e.message; }
+})();
+</script>
+</body>
+</html>
