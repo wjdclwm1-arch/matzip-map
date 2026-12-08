@@ -445,6 +445,12 @@
   /* 안심번호(050 계열) 표시: 번호 앞에 붙는 작은 라벨. tel: 링크는 번호 그대로 둔다 */
   .fact .v .safe-num { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--sub); font-size: 11px; font-weight: 750; line-height: 1; letter-spacing: 0; white-space: nowrap; }
   .fact-report { border: 0; background: none; padding: 0; margin: 0 0 0 3px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  /* v32: 긴 안내문(주차 등)은 2줄까지만 보이고 '더보기'로 펼친다 — 전화·정류장·편의 정보가 아래로 밀려 가려지지 않게 */
+  .fact .v { flex: 1 1 auto; min-width: 0; }
+  .fact .v .vtxt { display: block; }
+  .fact .v .vtxt.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .fact-more { margin-top: 4px; border: 0; background: none; padding: 1px 0; font: inherit; font-size: 12px; font-weight: 750; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .fact-more[hidden] { display: none; }
 
   .feat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .feat { font-size: 12px; font-weight: 650; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 5px 10px; }
@@ -2125,8 +2131,11 @@ function openSheet(p, opts) {
   /* 영업시간 문자열에 이미 라스트오더 줄이 있으면 같은 시각을 한 번 더 적지 않는다 */
   const hoursHasLo = /라스트\s*오더/.test(p.hours || "") || (hl || []).some((r) => /라스트/.test(r.k || ""));
   if (p.lastOrder && !hoursHasLo) facts.push(["⏰", "라스트오더", p.lastOrder]);
+  /* v32: 글자만 있는 값은 2줄 넘을 때 '더보기'로 접고 펼친다 (영업시간·전화처럼 구조가 있는 값은 그대로) */
   $("facts").innerHTML = facts.map(([ico, k, v, isHtml]) =>
-    `<div class="fact"><span class="ico" aria-hidden="true">${ico}</span><span class="k">${k}</span><span class="v">${isHtml || v.startsWith("<a ") ? v : escapeHtml(v)}</span></div>`
+    isHtml || v.startsWith("<a ")
+      ? `<div class="fact"><span class="ico" aria-hidden="true">${ico}</span><span class="k">${k}</span><span class="v">${v}</span></div>`
+      : `<div class="fact"><span class="ico" aria-hidden="true">${ico}</span><span class="k">${k}</span><span class="v"><span class="vtxt">${escapeHtml(v)}</span><button type="button" class="fact-more" aria-expanded="false" hidden>더보기</button></span></div>`
   ).join("");
 
   const feats = p.features || [];
@@ -2199,7 +2208,7 @@ function openSheet(p, opts) {
   sheetEl.style.height = "0px";
   void sheetEl.offsetHeight;
   sheetEl.classList.remove("dragging");
-  requestAnimationFrame(() => setStage("peek"));
+  requestAnimationFrame(() => { setStage("peek"); updateFactClamp(); });
   syncPinState();
   requestAnimationFrame(updateSheetFade);
 
@@ -2211,6 +2220,42 @@ function openSheet(p, opts) {
     url.searchParams.set("place", String(p.id));
     history.replaceState(null, "", url);
   } catch (e) { /* 무시 */ }
+}
+
+/* v32: 매장 정보 안내문이 2줄을 넘을 때만 2줄로 접고 '더보기' 버튼을 붙인다 */
+function factLineHeight(el) {
+  const cs = getComputedStyle(el);
+  const lh = parseFloat(cs.lineHeight);
+  return isFinite(lh) && lh > 0 ? lh : (parseFloat(cs.fontSize) || 13) * 1.5;
+}
+function updateFactClamp() {
+  const box = $("facts");
+  if (!box) return;
+  box.querySelectorAll(".fact").forEach((row) => {
+    const txt = row.querySelector(".v > .vtxt");
+    const btn = row.querySelector(".fact-more");
+    if (!txt || !btn) return;
+    /* 매장을 새로 열 때마다 접힌 상태(2줄)로 되돌린다 */
+    txt.classList.remove("clamped");
+    btn.hidden = true;
+    btn.textContent = "더보기";
+    btn.setAttribute("aria-expanded", "false");
+    const full = txt.getBoundingClientRect().height;
+    if (full > factLineHeight(txt) * 2 + 2) {
+      txt.classList.add("clamped");
+      btn.hidden = false;
+    }
+  });
+}
+function toggleFactMore(btn) {
+  const row = btn.closest(".fact");
+  const txt = row && row.querySelector(".v > .vtxt");
+  if (!txt) return;
+  const collapse = !txt.classList.contains("clamped");   /* 펼쳐진 상태에서 누르면 다시 접는다 */
+  txt.classList.toggle("clamped", collapse);
+  btn.textContent = collapse ? "더보기" : "접기";
+  btn.setAttribute("aria-expanded", collapse ? "false" : "true");
+  buzz(8);
 }
 
 function updateLiveNote() {
@@ -3525,6 +3570,8 @@ function init() {
   document.querySelectorAll("[data-budget]").forEach((b) => b.addEventListener("click", () => { F.budget = b.dataset.budget; applyFilter({ silent: true }); }));
 
   $("facts").addEventListener("click", (e) => {
+    const more = e.target.closest(".fact-more");
+    if (more) { e.stopPropagation(); toggleFactMore(more); return; }
     const b = e.target.closest("[data-report-edit]");
     if (!b) return;
     e.stopPropagation();

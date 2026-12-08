@@ -2,7 +2,7 @@
    - 앱 껍데기(index/manifest/아이콘)는 캐시 우선
    - 페이지 이동은 네트워크 우선, 실패하면 마지막 index
    - Supabase API 응답은 캐시하지 않음(항상 최신, 오프라인 목록은 localStorage 사용) */
-const CACHE = "matzip-v31";
+const CACHE = "matzip-v32";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener("install", (e) => {
